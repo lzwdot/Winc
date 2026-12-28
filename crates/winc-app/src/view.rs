@@ -68,15 +68,16 @@ use workspace::top_bar::{draw_top_bar, draw_window_controls};
 /// 新的结果还没有到达时，上一次的结果（搜索对话框的各处匹配、重新读取的日志）的不透明度。
 const STALE_ALPHA: f32 = 0.45;
 
-/// 返回本帧的底色矩形：侧栏、顶栏、编辑区的底色，由 [`draw`] 最先绘制。
+/// 返回本帧的底色矩形：侧栏、活动栏、顶栏、编辑区的底色，由 [`draw`] 最先绘制。
 ///
 /// `App::declare_base` 事先向渲染器声明，使其随窗口背景色一趟绘制（见 [`Frame::base`]）。
-/// 侧栏收起时其矩形位于窗口之外。
-pub(crate) fn base(app: &App) -> [(Rect, Color); 3] {
+/// 侧栏收起时其卡片矩形位于窗口之外，活动栏始终留在窗口左侧。
+pub(crate) fn base(app: &App) -> [(Rect, Color); 4] {
     let (l, p) = (&app.layout, &*app.palette);
     let content = app.panes.card.unwrap_or(l.editor);
     [
-        (l.sidebar, p.sidebar_bg),
+        (l.sidebar_card, p.sidebar_bg),
+        (l.activity_bar, workspace::panel::activity_bar_bg(p)),
         (l.top_bar, p.editor_bg),
         // 拆分后编辑区只是前台窗格的那一块：底色铺满整个卡片。
         (content, p.editor_bg),
@@ -259,8 +260,15 @@ fn draw_contents(app: &mut App, frame: &mut Frame<'_>) {
         app.begin_scrollbars();
     }
 
-    if layout.sidebar.right() > 0.0 && (!partial || frame.damaged(layout.sidebar)) {
+    if layout.sidebar.right() > 0.0 && (!partial || frame.damaged(layout.sidebar_card)) {
         draw_sidebar(app, frame);
+    }
+    // 活动栏始终绘制，并盖在展开、收起途中滑到它下面的侧栏内容上。
+    if !partial
+        || frame.damaged(layout.activity_bar)
+        || (layout.sidebar.right() > 0.0 && frame.damaged(layout.sidebar_card))
+    {
+        workspace::panel::draw_activity_bar(app, frame);
     }
     // 本帧没有绘制工具栏（侧栏收起或处于搜索视图）时，收起动画直接结束，不需要额外一帧。
     if !partial && app.hits.tree_tools.is_empty() && app.hits.tree_more.is_none() {
@@ -292,14 +300,18 @@ fn draw_contents(app: &mut App, frame: &mut Frame<'_>) {
     if git_full {
         round_editor_corners(app, frame);
         if layout.sidebar.right() > 0.0 {
-            round_island(app, frame, layout.sidebar);
+            round_island_flush_left(app, frame, layout.sidebar_card);
         }
     }
     if !partial || frame.damaged(layout.git_panel) {
         git::panel::draw_git_panel(app, frame);
     }
     // 侧栏开关和窗口按钮画在终端之上：面板在右边、最大化且侧栏收起时伸到它们下面。
-    if !partial || frame.damaged(layout.top_bar) || frame.damaged(layout.sidebar) {
+    if !partial
+        || frame.damaged(layout.top_bar)
+        || frame.damaged(layout.sidebar_card)
+        || frame.damaged(layout.activity_bar)
+    {
         draw_sidebar_button(app, frame);
         draw_window_controls(app, frame);
     }
@@ -464,7 +476,10 @@ fn draw_island_corners(app: &App, frame: &mut Frame<'_>, editor: bool, sidebar: 
     let l = &app.layout;
 
     if sidebar && l.sidebar.right() > 0.0 {
-        round_island(app, frame, l.sidebar);
+        round_island_flush_left(app, frame, l.sidebar_card);
+    } else if sidebar {
+        // 侧栏收起时活动栏独自成一张卡片，左边贴窗口、右边修圆。
+        round_island_flush_left(app, frame, l.activity_bar);
     }
     if editor {
         round_editor_corners(app, frame);
@@ -487,6 +502,14 @@ fn round_editor_corners(app: &App, frame: &mut Frame<'_>) {
 /// 修整卡片 `rect` 的四角，各角的半径见 [`App::island_corners`]。
 fn round_island(app: &App, frame: &mut Frame<'_>, rect: Rect) {
     frame.round_surface_corners(rect, app.island_corners(rect), app.palette.frame_bg);
+}
+
+/// 修整贴着窗口左边缘的卡片：左边两个角保持直角，右边两个角照常修圆。
+fn round_island_flush_left(app: &App, frame: &mut Frame<'_>, rect: Rect) {
+    let mut corners = app.island_corners(rect);
+    corners[0] = 0.0;
+    corners[3] = 0.0;
+    frame.round_surface_corners(rect, corners, app.palette.frame_bg);
 }
 
 /// 返回文本在 `rect` 内垂直居中时的基线 y 坐标（逻辑像素，取整）。
@@ -679,10 +702,11 @@ fn draw_search_field(
     }
 }
 
-/// 侧栏中空列表说明的居中范围（逻辑像素）：顶栏以下的整个侧栏。
+/// 侧栏中空列表说明的居中范围（逻辑像素）：标题行以下的整个侧栏。
 fn sidebar_span(app: &App) -> Rect {
     let s = app.layout.sidebar;
-    Rect::new(s.x, TOP_BAR_END, s.w, (s.bottom() - TOP_BAR_END).max(0.0))
+    let top = app.layout.sidebar_header.y;
+    Rect::new(s.x, top, s.w, (s.bottom() - top).max(0.0))
 }
 
 /// 空状态说明和下面按钮之间的距离（逻辑像素）：比说明的两行之间宽，看得出按钮不是说明的一部分。

@@ -1,4 +1,4 @@
-//! 侧栏顶部的「文件」「搜索」视图切换按钮，以及全局搜索面板的绘制。
+//! 左侧活动栏的视图切换按钮，以及全局搜索面板的绘制。
 
 use std::f32::consts::FRAC_PI_2;
 
@@ -6,7 +6,8 @@ use cpui_render::{Font, Frame, Rect};
 use winc_i18n::t;
 
 use super::*;
-use crate::app::{Focus, OutlineTarget, ResultRow, SyncState};
+use crate::app::{BarButtonId, Focus, OutlineTarget, ResultRow, SyncState};
+use winc_keymap::Action;
 use winc_layout::{
     PANEL_CHEVRON, PANEL_LEFT, PANEL_TEXT, PanelButton, PanelParts, PanelTool, RowAction,
     SearchButton, SidebarView, row_actions,
@@ -21,78 +22,105 @@ pub(in crate::view) use overflow::{
     draw_result_overflow, draw_result_overflow_closing, result_overflow,
 };
 
-/// 视图切换里的图标比原大小略小（约占 13 逻辑像素，放在 22 逻辑像素的一段里四周留出 4.5）。
-const VIEW_ICON: f32 = 0.93;
+/// 活动栏里的图标相对图标原大小的缩放倍数（紧凑栏里图标占宽一些）。
+const ACTIVITY_ICON: f32 = 1.25;
+/// 活动栏里按钮悬停底色的左右、上下内缩（逻辑像素）。
+const ACTIVITY_HOVER_INSET: (f32, f32) = (3.0, 2.0);
 
 /// 结果行上悬停按钮左侧渐隐区域的宽度（逻辑像素，取自调参）。
 ///
 /// 其下的文本在该区域内逐渐淡出，而不是被直接截断。
 const COVER_FADE: f32 = 20.0;
 
-/// 绘制顶栏里侧栏开关右边的视图切换（文件、搜索、提交）。
-///
-/// 各段放在一条浅灰的底槽里，当前视图那一段凸起来：浅色配色里是白底、一圈细边，深色配色里比
-/// 底槽亮一档；图标都是线条风格、同一个颜色，选中靠凸起的底分辨。悬停的那一段铺浅色，提示写
-/// 名字和快捷键。有未提交的改动时「提交」那一段右上角是一个强调色的小圆点。
-/// 侧栏收起、动画途中超出侧栏的部分不绘制。
-pub(super) fn draw_view_tabs(app: &App, frame: &mut Frame<'_>) {
-    let p = &*app.palette;
-    let clip = app.layout.sidebar;
-    let tabs = app.sidebar_tabs();
-    let (Some(first), Some(last)) = (tabs.clone().next(), tabs.clone().last()) else {
-        return;
-    };
-    let track = Rect::new(
-        first.0.x - 2.0,
-        first.0.y - 2.0,
-        last.0.right() - first.0.x + 4.0,
-        first.0.h + 4.0,
-    );
-    frame.rect_clipped(track, RADIUS_TAB, p.hover, clip);
-    let track_bg = over(p.sidebar_bg, p.hover);
-    let (raised, edge) = segment_colors(p, track_bg);
+/// 返回活动栏的底色：在侧栏卡片底色上叠两层悬停色，比侧栏明显亮一档（深色）或暗一档
+/// （浅色），看起来是一条独立的活动栏而不是空白间隙。
+pub(in crate::view) fn activity_bar_bg(p: &Palette) -> Color {
+    over(over(p.sidebar_bg, p.hover), p.hover)
+}
 
-    // 凸起的那一段：切换视图时从上一个视图的位置滑过来（`Sidebar::view_slide`），先绘制，
-    // 图标压在上面。
+/// 绘制左侧活动栏（文件、搜索、提交及插件提供的视图）。
+///
+/// 图标纵向排列在栏内，侧栏收起时也保持可见；当前视图图标用正文色，并在栏左侧显示一道强调色
+/// 的竖条，切换视图时竖条滑到新的位置。悬停的按钮铺一块圆角浅色底，提示写名字和快捷键。有未
+/// 提交的改动时「提交」图标右上角是一个强调色的小圆点。设置按钮固定在栏底。
+///
+/// 侧栏展开、收起的动画途中侧栏内容会滑到活动栏下面，这里先铺不透明的栏底色把它盖住。
+pub(in crate::view) fn draw_activity_bar(app: &App, frame: &mut Frame<'_>) {
+    let p = &*app.palette;
+    let bar = app.layout.activity_bar;
+    if bar.w <= 0.0 || bar.h <= 0.0 {
+        return;
+    }
+    let clip = bar;
+    let bg = activity_bar_bg(p);
+    frame.rect_clipped(bar, 0.0, bg, clip);
+    // 与侧栏内容之间的细分隔线：从顶栏下沿开始，底部留出卡片的圆角。
+    let divider = Rect::new(bar.right() - 1.0, bar.y, 1.0, (bar.h - 8.0).max(0.0));
+    frame.rect_clipped(divider, 0.0, p.border, clip);
+
+    let tabs = app.sidebar_tabs();
+    let open = app.sidebar_open();
     let at = |view: SidebarView| tabs.clone().find(|t| t.1 == view).map(|t| t.0);
-    if let Some(to) = at(app.panels.sidebar.view) {
+
+    // 当前视图左侧的强调色竖条：切换视图时从上一个视图的位置滑过来（`Sidebar::view_slide`）。
+    if open && let Some(to) = at(app.panels.sidebar.view) {
         let slot = match app
             .panels
             .sidebar
             .view_slide
             .and_then(|(from, clock)| Some((at(from)?, clock)))
         {
-            Some((from, clock)) => Rect::new(clock.between(from.x, to.x), to.y, to.w, to.h),
+            Some((from, clock)) => Rect::new(to.x, clock.between(from.y, to.y), to.w, to.h),
             None => to,
         };
-        frame.rect_clipped(slot, RADIUS_ROW, edge, clip);
-        frame.rect_clipped(slot.inset(0.5, 0.5), RADIUS_ROW - 0.5, raised, clip);
+        let inset = 8.0_f32.min(slot.h / 2.0);
+        let indicator = Rect::new(
+            slot.x + 1.0,
+            slot.y + inset,
+            2.0,
+            (slot.h - 2.0 * inset).max(0.0),
+        );
+        if indicator.h > 0.0 {
+            frame.rect_clipped(indicator, 1.0, p.accent, clip);
+        }
     }
 
     for (rect, view) in tabs {
-        let on = app.panels.sidebar.view == view;
+        let active = open && app.panels.sidebar.view == view;
         let hovered = app.pointer.hover == Hover::ViewTab(view);
-        // 图标外圈（改动小圆点的隔圈）用这一段的底色。
-        let base = if on {
-            raised
-        } else if hovered {
-            frame.rect_clipped(rect, RADIUS_ROW, p.hover, clip);
-            over(track_bg, p.hover)
+        let base = if hovered {
+            let (ix, iy) = ACTIVITY_HOVER_INSET;
+            let button = Rect::new(
+                rect.x + ix,
+                rect.y + iy,
+                (rect.w - 2.0 * ix).max(0.0),
+                (rect.h - 2.0 * iy).max(0.0),
+            );
+            if button.w > 0.0 && button.h > 0.0 {
+                frame.rect_clipped(button, RADIUS_ROW, p.hover, clip);
+            }
+            over(bg, p.hover)
         } else {
-            track_bg
+            bg
         };
-        // 选中的一段靠凸起的底分辨，图标与其他段一样用淡一档的字色；悬停时才加深。若选中段
-        // 用正文色，选中的图标会明显重于相邻的几段。
-        let color = if hovered { p.text } else { p.text_muted };
-        // 模块的视图出现、消失途中（`App::view_tab_share`）这一段按比例变窄，图标跟着淡入淡出、
-        // 从小到大，只绘制在这一段里，不压到旁边。
+        let color = if active || hovered {
+            p.text
+        } else {
+            p.text_muted
+        };
+        // 模块的视图出现、消失途中（`App::view_tab_share`）这一项按比例变矮，图标跟着淡入淡出、
+        // 从小到大，只绘制在这一项里，不压到相邻项。
         let share = app.view_tab_share(view);
         let (color, scale, clip) = if share < 1.0 {
             let opacity = app.view_tab_opacity(view);
             let color = color.alpha(color.a * opacity);
-            (color, VIEW_ICON * (0.6 + 0.4 * share), rect.intersect(clip))
+            (
+                color,
+                ACTIVITY_ICON * (0.6 + 0.4 * share),
+                rect.intersect(clip),
+            )
         } else {
-            (color, VIEW_ICON, clip)
+            (color, ACTIVITY_ICON, clip)
         };
         match view {
             SidebarView::Files => icons::files(frame, center(rect), scale, color, clip),
@@ -110,6 +138,26 @@ pub(super) fn draw_view_tabs(app: &App, frame: &mut Frame<'_>) {
         if changed {
             draw_change_dot(frame, p, rect, base, clip);
         }
+    }
+
+    // 设置按钮固定在活动栏底部（与 VS Code 一致），悬停和提示与其他栏按钮共用。
+    let settings = winc_layout::activity_settings(bar);
+    if settings.w > 0.0 && settings.h > 0.0 {
+        let hovered = app.pointer.hover == Hover::BarButton(BarButtonId::Builtin(Action::Settings));
+        if hovered {
+            let (ix, iy) = ACTIVITY_HOVER_INSET;
+            let button = Rect::new(
+                settings.x + ix,
+                settings.y + iy,
+                (settings.w - 2.0 * ix).max(0.0),
+                (settings.h - 2.0 * iy).max(0.0),
+            );
+            if button.w > 0.0 && button.h > 0.0 {
+                frame.rect_clipped(button, RADIUS_ROW, p.hover, clip);
+            }
+        }
+        let color = if hovered { p.text } else { p.text_muted };
+        icons::gear(frame, center(settings), color, settings.intersect(clip));
     }
 }
 

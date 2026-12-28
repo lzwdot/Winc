@@ -147,12 +147,10 @@ impl SidebarView {
 /// 总是有的两个侧栏视图。
 pub const BASE_VIEWS: [SidebarView; 2] = [SidebarView::Files, SidebarView::Search];
 
-/// 返回窗口左端窗口按钮右侧第一个按钮的左边缘：侧栏收起时是侧栏开关，展开时是侧栏顶部的「文件」
-/// 切换。
+/// 返回窗口左端窗口按钮右侧第一个按钮（侧栏开关）的左边缘。
 ///
-/// 两个按钮里的图标宽度不同（16 和 14），因此按图标可见的左边缘对齐，而不是按按钮对齐：侧栏
-/// 收起和展开时，窗口按钮到第一个图标的距离都是 [`LEFT_BUTTONS_GAP`]。左端没有窗口按钮时按钮距
-/// 卡片左边缘 8。
+/// 侧栏开关的图标比窗口按钮窄，因此按图标可见的左边缘对齐，而不是按按钮对齐：窗口按钮到图标
+/// 的距离都是 [`LEFT_BUTTONS_GAP`]。左端没有窗口按钮时按钮在活动栏里水平居中。
 ///
 /// `left_end` 是本窗口顶栏左端的窗口按钮的右端（红绿灯，或由应用绘制的窗口按钮），没有时
 /// 为 0。
@@ -160,60 +158,50 @@ pub(crate) fn first_button_x(icon_width: f32, left_end: f32) -> f32 {
     if left_end > 0.0 {
         left_end + LEFT_BUTTONS_GAP - (BUTTON - icon_width) / 2.0
     } else {
-        ISLAND_MARGIN + 8.0
+        (ACTIVITY_BAR_W - BUTTON) / 2.0
     }
 }
 
-/// 分段控件在计算侧栏最小宽度时最多计入的视图数量，超出后保持固定下限。
-const MAX_MIN_WIDTH_VIEWS: usize = 6;
-
-/// 本窗口侧栏的最小宽度，`left_end` 同 `first_button_x`，`views` 是视图切换的段数。
-///
-/// 保证放下顶栏左端的窗口按钮（含 macOS 红绿灯）、侧栏开关和至少三段视图切换（见
-/// [`view_tabs`]）并留出余量，同时不低于 [`MIN_PANEL_WIDTH`]。
-pub fn min_panel_width(left_end: f32, views: usize) -> f32 {
-    let toggle = first_button_x(SIDEBAR_WIDTH, left_end) + BUTTON;
-    let views = views.clamp(3, MAX_MIN_WIDTH_VIEWS) as f32;
-    let track = views * SEGMENT_W + (views - 1.0) * SEGMENT_SPACING + 4.0;
-    let needed = toggle + SEGMENT_GAP + track + 8.0 + ISLAND_GAP / 2.0 + 3.0;
-    needed.ceil().max(MIN_PANEL_WIDTH)
-}
-
-/// 视图切换（分段控件）里一段的宽度（逻辑像素）：图标左右宽松，段与段之间隔
-/// [`SEGMENT_SPACING`]，外面的底槽每边再宽 2。
-pub const SEGMENT_W: f32 = 28.0;
-/// 视图切换里一段的高度（逻辑像素）：22 高的横条，图标上下各留 4。
-pub const SEGMENT_H: f32 = 22.0;
+/// 活动栏的宽度（逻辑像素）：紧凑的图标栏，不占侧栏的宽度设置。
+pub const ACTIVITY_BAR_W: f32 = 40.0;
+/// 活动栏中一个视图按钮的高度（逻辑像素）。
+pub const ACTIVITY_ITEM_H: f32 = 40.0;
+/// 活动栏图标区顶部的留白（逻辑像素）。
+pub const ACTIVITY_TOP_GAP: f32 = 0.0;
 /// 分段控件里相邻两段之间的缝：选中一段凸起时与旁边一段分开，不贴在一起。
 pub const SEGMENT_SPACING: f32 = 2.0;
-/// 视图切换和侧栏开关之间至少隔多远（侧栏最窄时）。
-pub const SEGMENT_GAP: f32 = 6.0;
 
-/// 返回顶栏里视图切换（「文件」「搜索」以及模块提供的视图）每一段的位置，顺序同 `views`：
-/// 分段控件靠侧栏 `sidebar` 的右端（离右边 8 像素，与第二行右端的按钮对齐），侧栏窄到挨着
-/// 侧栏开关 `toggle` 时停在开关右边 [`SEGMENT_GAP`] 处，与开关垂直居中对齐。
+/// 本窗口侧栏本身的最小宽度，`left_end` 同 `first_button_x`；`_views` 保留接口兼容。
+pub fn min_panel_width(left_end: f32, _views: usize) -> f32 {
+    let toggle = first_button_x(SIDEBAR_WIDTH, left_end) + BUTTON + 8.0;
+    toggle.max(MIN_PANEL_WIDTH).ceil()
+}
+
+/// 返回活动栏 `bar` 里各视图按钮的位置，顺序同 `views`：按钮从栏顶开始纵向排列，每个按钮
+/// 占满栏宽、高 [`ACTIVITY_ITEM_H`]。
 ///
-/// 每一段带一个显示比例（0–1），平时是 1：模块的视图出现、消失途中，对应的一段和前面的缝
-/// 按比例变窄，底槽跟着伸缩，整个控件仍靠右；超出侧栏的部分由调用方裁掉。
-pub fn view_tabs(
-    toggle: Rect,
-    sidebar: Rect,
+/// 每项带一个显示比例（0–1），平时是 1：模块的视图出现、消失途中，对应的按钮按比例变矮，
+/// 下面的按钮跟着上移。
+pub fn activity_items(
+    bar: Rect,
     views: impl Iterator<Item = (SidebarView, f32)> + Clone,
 ) -> impl Iterator<Item = (Rect, SidebarView)> + Clone {
-    // 每段前面的缝；第一段前面没有。
-    let gap = |i: usize| if i == 0 { 0.0 } else { SEGMENT_SPACING };
-    let widths = views
-        .clone()
-        .enumerate()
-        .map(|(i, v)| (SEGMENT_W + gap(i)) * v.1);
-    let track_w = widths.sum::<f32>() + 4.0;
-    let left = (sidebar.right() - 8.0 - track_w).max(toggle.right() + SEGMENT_GAP) + 2.0;
-    let y = toggle.y + (toggle.h - SEGMENT_H) / 2.0;
-    let mut x = left;
-    views.enumerate().map(move |(i, (view, share))| {
-        x += gap(i) * share;
-        let rect = Rect::new(x, y, SEGMENT_W * share, SEGMENT_H);
-        x += rect.w;
+    // 顶栏那一行留给定栏顶端的侧栏开关，图标从顶栏下沿开始。
+    let mut y = bar.y.max(TOP_BAR_END) + ACTIVITY_TOP_GAP;
+    views.map(move |(view, share)| {
+        let h = ACTIVITY_ITEM_H * share.clamp(0.0, 1.0);
+        let rect = Rect::new(bar.x, y, bar.w, h);
+        y += h;
         (rect, view)
     })
+}
+
+/// 活动栏底部设置按钮离状态栏的间距（逻辑像素）。
+const ACTIVITY_BOTTOM_GAP: f32 = 4.0;
+
+/// 返回活动栏 `bar` 底部设置按钮的矩形：与视图按钮同宽同高，贴栏底留出 4 像素。
+pub fn activity_settings(bar: Rect) -> Rect {
+    let h = ACTIVITY_ITEM_H.min(bar.h).max(0.0);
+    let y = (bar.bottom() - ACTIVITY_ITEM_H - ACTIVITY_BOTTOM_GAP).max(bar.y);
+    Rect::new(bar.x, y, bar.w, h)
 }

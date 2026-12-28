@@ -894,8 +894,8 @@ pub const ISLAND_GAP: f32 = 6.0;
 pub const TOP_BAR_END: f32 = ISLAND_MARGIN + TOP_BAR;
 /// 状态栏高度。
 pub const STATUS_HEIGHT: f32 = 26.0;
-/// 侧栏第二行（项目、分支和当前视图的工具）的高度。
-pub const SIDEBAR_HEADER: f32 = 32.0;
+/// 侧栏标题行（项目、分支和当前视图的工具）的高度，与顶栏同高。
+pub const SIDEBAR_HEADER: f32 = 40.0;
 /// 侧栏里上下相邻两块（第二行的按钮、输入框、「提交」按钮）之间看得见的间距，各个视图统一。
 pub const SIDEBAR_GAP: f32 = 8.0;
 /// 第二行下面第一块的纵向偏移（相对第二行下沿）：第二行里的按钮都是 `BUTTON_SMALL` 高、上下
@@ -906,8 +906,8 @@ pub const SIDEBAR_FIRST: f32 = SIDEBAR_GAP - (SIDEBAR_HEADER - BUTTON_SMALL) / 2
 ///
 /// 文件树紧接在第二行下方，间距也是该值。
 pub const SIDEBAR_LIST_GAP: f32 = SIDEBAR_GAP / 2.0;
-/// 侧栏的默认宽度。
-pub const DEFAULT_PANEL_WIDTH: f32 = 300.0;
+/// 侧栏的默认宽度（紧凑，和 VS Code 的侧栏宽度接近）。
+pub const DEFAULT_PANEL_WIDTH: f32 = 240.0;
 /// 侧栏的基础最小宽度（逻辑像素）。
 ///
 /// 顶栏左端没有窗口按钮（如 Windows 与按钮在右侧的 Linux）时取此值；macOS 顶栏左端有红绿灯
