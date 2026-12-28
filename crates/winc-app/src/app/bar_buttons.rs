@@ -117,7 +117,7 @@ pub(crate) static PLACED: [BuiltinButton; BAR_BUTTONS] = [
     },
 ];
 
-/// 状态栏上的内置按钮，从右向左排列。
+/// 状态栏上的内置按钮，从右向左排列。设置按钮声明在这里，但绘制在左侧活动栏底部。
 pub(crate) static STATUS: [BuiltinButton; 7] = [
     BuiltinButton {
         action: Action::Settings,
@@ -251,6 +251,12 @@ impl App {
             .map(|&(rect, action)| (rect, BarButtonId::Builtin(action)))
     }
 
+    /// 依次返回活动栏底部的内置设置按钮及其区域。
+    fn activity_builtins(&self) -> impl Iterator<Item = (Rect, BarButtonId)> {
+        let rect = winc_layout::activity_settings(self.layout.activity_bar);
+        std::iter::once((rect, BarButtonId::Builtin(Action::Settings)))
+    }
+
     /// 返回标签栏上的按钮区域（工具栏胶囊由 `Layout::plugin_toolbar` 整块覆盖）。
     pub(in crate::app) fn bar_button_rects(&self) -> impl Iterator<Item = Rect> {
         let builtins = (self.layout.bar_buttons.iter().zip(&PLACED))
@@ -264,11 +270,14 @@ impl App {
 
     /// 返回 (`x`, `y`) 处的按钮。
     pub(in crate::app) fn bar_button_at(&self, x: f32, y: f32) -> Option<BarButtonId> {
-        (self.placed_builtins().chain(self.status_builtins()))
-            .find_map(|(rect, id)| rect.contains(x, y).then_some(id))
-            .or_else(|| {
-                (self.plugin_button_at(x, y)).map(|(bar, index)| BarButtonId::Plugin(bar, index))
-            })
+        (self
+            .placed_builtins()
+            .chain(self.status_builtins())
+            .chain(self.activity_builtins()))
+        .find_map(|(rect, id)| rect.contains(x, y).then_some(id))
+        .or_else(|| {
+            (self.plugin_button_at(x, y)).map(|(bar, index)| BarButtonId::Plugin(bar, index))
+        })
     }
 
     /// 返回按钮 `id` 的区域，没有显示时为 `None`。
@@ -277,8 +286,11 @@ impl App {
             let rects = self.plugin_button_rects(bar);
             return rects.iter().find(|(_, i)| *i == index).map(|(r, _)| *r);
         }
-        (self.placed_builtins().chain(self.status_builtins()))
-            .find_map(|(rect, at)| (at == id).then_some(rect))
+        (self
+            .placed_builtins()
+            .chain(self.status_builtins())
+            .chain(self.activity_builtins()))
+        .find_map(|(rect, at)| (at == id).then_some(rect))
     }
 
     /// 按钮 `id` 是否处于按下状态，等待松开后执行。

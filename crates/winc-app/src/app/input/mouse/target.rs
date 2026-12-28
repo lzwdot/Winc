@@ -107,6 +107,7 @@ impl App {
         let l = &self.layout;
         let mut client = vec![
             l.sidebar_button,
+            l.sidebar_header,
             l.plugin_panel,
             l.plugin_panel_divider,
             l.terminal_divider,

@@ -616,6 +616,8 @@ impl App {
             &mut l.editor,
             &mut l.gutter,
             &mut l.text,
+            &mut l.sidebar_card,
+            &mut l.activity_bar,
             &mut l.sidebar,
             &mut l.tree,
             &mut l.splitter,
