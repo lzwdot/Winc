@@ -48,25 +48,8 @@ jobs:
           if ! git merge --no-edit -m "chore: sync upstream main" upstream/main; then
             conflicted="$(git diff --name-only --diff-filter=U | sort | tr '\n' ' ' | sed 's/ $//')"
             if [[ "$conflicted" == "VERSION" ]]; then
-              ours="$(git show :2:VERSION | tr -d '[:space:]')"
-              theirs="$(git show :3:VERSION | tr -d '[:space:]')"
-              version="$(node -e '
-                const [ours, theirs] = process.argv.slice(1);
-                const parse = (value) => {
-                  const match = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(value);
-                  if (!match) throw new Error(`invalid VERSION: ${value}`);
-                  return { core: match.slice(1, 4).map(Number), pre: match[4] ?? "" };
-                };
-                const compare = (a, b) => {
-                  for (let i = 0; i < 3; i++) if (a.core[i] !== b.core[i]) return a.core[i] - b.core[i];
-                  if (a.pre === b.pre) return 0;
-                  if (!a.pre) return 1;
-                  if (!b.pre) return -1;
-                  return a.pre < b.pre ? -1 : 1;
-                };
-                console.log(compare(parse(ours), parse(theirs)) >= 0 ? ours : theirs);
-              ' "$ours" "$theirs")"
-              printf '%s\n' "$version" > VERSION
+              # Keep VERSION identical to upstream.
+              git checkout --theirs -- VERSION
               git add VERSION
               git commit -m "chore: sync upstream main"
             else
