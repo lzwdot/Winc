@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   actions: write
 
 # Pushes are handled one at a time so sequential merges cannot race on the same version.
@@ -30,7 +30,9 @@ jobs:
     name: Start release on main
     # Only main of this repository is released: a manual run on another branch would build a
     # commit that has not been merged, and a fork has no signing secrets.
-    if: github.repository == 'DEEIX-AI/Winc' && github.ref == 'refs/heads/main'
+    if: >-
+      (github.repository == 'DEEIX-AI/Winc' || github.repository == 'lzwdot/Winc')
+      && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -44,14 +46,37 @@ jobs:
           version="$(node release/common/version.mjs)"
           tag="v${version}"
           if git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null 2>&1; then
-            if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-              echo "::error::${tag} is already released." \
+            if [[ "$GITHUB_REPOSITORY" == "DEEIX-AI/Winc" ]]; then
+              if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+                echo "::error::${tag} is already released." \
+                  "Raise the version in VERSION for a new release."
+                exit 1
+              fi
+              echo "${tag} is already released; nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "dispatch=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            # The fork releases every update to main. When upstream keeps the same VERSION,
+            # advance the patch version before building so each fork build has a unique tag.
+            version="$(node -e '
+              const version = process.argv[1];
+              const match = /^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(version);
+              if (!match) throw new Error(`cannot bump version: ${version}`);
+              console.log(`${match[1]}.${match[2]}.${Number(match[3]) + 1}`);
+            ' "$version")"
+            tag="v${version}"
+            if git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null 2>&1; then
+              echo "::error::${tag} is already released; bump VERSION manually." \
                 "Raise the version in VERSION for a new release."
               exit 1
             fi
-            echo "${tag} is already released; nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "dispatch=false" >> "$GITHUB_OUTPUT"
-            exit 0
+            printf '%s\n' "$version" > VERSION
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add VERSION
+            git commit -m "chore: bump version to ${version}"
+            git push origin HEAD:refs/heads/main
+            echo "Advanced VERSION to ${version} for the fork release." | tee -a "$GITHUB_STEP_SUMMARY"
           fi
           echo "dispatch=true" >> "$GITHUB_OUTPUT"
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
