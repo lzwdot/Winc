@@ -44,7 +44,7 @@ jobs:
   dispatch:
     name: Dispatch finalize on release ref
     if: >-
-      (github.repository == 'DEEIX-AI/Winc' || github.repository == 'lzwdot/Winc')
+      github.repository == 'lzwdot/Winc'
       && github.ref != 'refs/heads/main' && github.ref_type != 'tag'
     runs-on: ubuntu-24.04
     permissions:
@@ -72,7 +72,7 @@ jobs:
   prepare:
     name: Prepare shared inputs
     if: >-
-      (github.repository == 'DEEIX-AI/Winc' || github.repository == 'lzwdot/Winc')
+      github.repository == 'lzwdot/Winc'
       && (github.ref == 'refs/heads/main' || github.ref_type == 'tag')
     uses: ./.github/workflows/release-prepare.yml
     with:
@@ -343,23 +343,5 @@ jobs:
           SOURCE_SHA: ${{ needs.validate.outputs.run-sha }}
           CHANNEL: ${{ needs.prepare.outputs.channel }}
         run: |
-          args=(--tag "$RELEASE_TAG" --sha "$SOURCE_SHA" --dir release-assets)
-          if [[ "$CHANNEL" == nightly ]]; then
-            args+=(--publish --keep-nightly 14)
-          elif [[ "$GITHUB_REPOSITORY" == "lzwdot/Winc" ]]; then
-            args+=(--publish)
-          fi
-          node release/common/publish.mjs "${args[@]}"
-      - name: Notify Winc.si for nightly release
-        if: needs.prepare.outputs.channel == 'nightly' && github.repository == 'DEEIX-AI/Winc'
-        env:
-          GH_TOKEN: ${{ secrets.WINC_SITE_DISPATCH_TOKEN }}
-          TAG: ${{ needs.prepare.outputs.release-tag }}
-        run: |
-          if [[ -z "${GH_TOKEN:-}" ]]; then
-            echo "::notice::WINC_SITE_DISPATCH_TOKEN is not set; skipping automatic Winc.si dispatch."
-            exit 0
-          fi
-          gh api --method POST repos/DEEIX-AI/Winc.si/dispatches \
-            -f event_type=winc-release \
-            -f "client_payload[tag]=$TAG"
+          node release/common/publish.mjs \
+            --tag "$RELEASE_TAG" --sha "$SOURCE_SHA" --dir release-assets --publish
