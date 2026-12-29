@@ -19,9 +19,10 @@ export function msiVersion(version) {
   return `${core}.${revision}`;
 }
 
-// The update channel served by winc.si. Packages and appcasts are deployed under its URL; a
-// nightly prerelease (such as 1.2.0-nightly.1) goes to the nightly channel, and other prereleases
-// (such as 1.2.0-beta.1) go to the beta channel.
+// Update channels are served by GitHub Releases of the fork. Stable releases are published as the
+// repository's latest release, so both the appcasts and the packages they list live under
+// `releases/latest/download`. Prerelease builds fall back to their immutable release tag.
+export const UPDATE_REPOSITORY = "lzwdot/Winc";
 export const channelOf = (version) => {
   if (/-nightly(?:\.|$)/.test(version)) return "nightly";
   if (version.includes("-")) return "beta";
@@ -29,7 +30,8 @@ export const channelOf = (version) => {
 };
 export const channelBase = (version) => {
   const channel = channelOf(version);
-  return `https://winc.si/releases${channel === "stable" ? "" : `/${channel}`}`;
+  if (channel === "stable") return `https://github.com/${UPDATE_REPOSITORY}/releases/latest/download`;
+  return `https://github.com/${UPDATE_REPOSITORY}/releases/download/v${version}`;
 };
 
 const DEFAULT_TELEMETRY_ENDPOINT = "https://api.winc.si/api/v1/telemetry";

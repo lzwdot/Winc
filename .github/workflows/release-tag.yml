@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   actions: write
 
 # Pushes are handled one at a time so sequential merges cannot race on the same version.
@@ -30,7 +30,9 @@ jobs:
     name: Start release on main
     # Only main of this repository is released: a manual run on another branch would build a
     # commit that has not been merged, and a fork has no signing secrets.
-    if: github.repository == 'DEEIX-AI/Winc' && github.ref == 'refs/heads/main'
+    if: >-
+      (github.repository == 'DEEIX-AI/Winc' || github.repository == 'lzwdot/Winc')
+      && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -44,12 +46,12 @@ jobs:
           version="$(node release/common/version.mjs)"
           tag="v${version}"
           if git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null 2>&1; then
-            if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            if [[ "$GITHUB_REPOSITORY" == "DEEIX-AI/Winc" && "$GITHUB_EVENT_NAME" == push ]]; then
               echo "::error::${tag} is already released." \
                 "Raise the version in VERSION for a new release."
               exit 1
             fi
-            echo "${tag} is already released; nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "${tag} is already released; skipping release. VERSION follows upstream releases." | tee -a "$GITHUB_STEP_SUMMARY"
             echo "dispatch=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
