@@ -1,7 +1,8 @@
 name: Sync upstream main
 
-# Periodically merges DEEIX-AI/Winc's main branch into this fork's main branch. Merge commits are
-# used so the fork's own configuration commits are preserved. When main advances, this workflow
+# Keeps the `upstream-main` branch as an exact mirror of DEEIX-AI/Winc:main, then merges that
+# mirror into this fork's main branch. main never merges DEEIX-AI/Winc directly. Merge commits
+# preserve the fork's own configuration and UI commits. When main advances, this workflow
 # dispatches Release Tag explicitly because pushes made with GITHUB_TOKEN do not trigger other
 # workflows.
 
@@ -21,7 +22,7 @@ concurrency:
 
 jobs:
   sync:
-    name: Merge upstream main
+    name: Mirror upstream and merge into main
     if: github.repository == 'lzwdot/Winc'
     runs-on: ubuntu-24.04
     steps:
@@ -30,7 +31,27 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: Merge upstream main into main
+      - name: Mirror DEEIX-AI/Winc main to upstream-main
+        id: mirror
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git remote add upstream https://github.com/DEEIX-AI/Winc.git
+          git fetch upstream main
+          upstream_sha="$(git rev-parse upstream/main)"
+          existing_sha="$(git ls-remote origin refs/heads/upstream-main | awk '{print $1}')"
+          git branch -f upstream-main "$upstream_sha"
+          if [[ "$existing_sha" == "$upstream_sha" ]]; then
+            echo "upstream-main is already at DEEIX-AI/Winc:main (${upstream_sha:0:12})." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git push --force origin "refs/heads/upstream-main:refs/heads/upstream-main"
+          echo "Mirrored DEEIX-AI/Winc:main (${upstream_sha:0:12}) to upstream-main." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Merge upstream-main into main
         id: merge
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -38,14 +59,12 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git remote add upstream https://github.com/DEEIX-AI/Winc.git
-          git fetch upstream main
-          if git merge-base --is-ancestor upstream/main HEAD; then
-            echo "main is already up to date with upstream main." | tee -a "$GITHUB_STEP_SUMMARY"
+          if git merge-base --is-ancestor upstream-main HEAD; then
+            echo "main already contains upstream-main; nothing to merge." | tee -a "$GITHUB_STEP_SUMMARY"
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if ! git merge --no-edit -m "chore: sync upstream main" upstream/main; then
+          if ! git merge --no-edit -m "chore: sync upstream main" upstream-main; then
             conflicted="$(git diff --name-only --diff-filter=U | sort | tr '\n' ' ' | sed 's/ $//')"
             if [[ "$conflicted" == "VERSION" ]]; then
               # Keep VERSION identical to upstream.
@@ -58,7 +77,7 @@ jobs:
               if [[ -z "$existing" ]]; then
                 gh issue create \
                   --title "Upstream main sync conflict" \
-                  --body "Automatic merge of DEEIX-AI/Winc:main into main failed in: ${conflicted}. Merge upstream/main locally, resolve the conflicts, and push main. This workflow will resume on the next schedule."
+                  --body "Automatic merge of origin/upstream-main into main failed in: ${conflicted}. Fetch origin/upstream-main, merge it into main locally, resolve the conflicts, and push main. This workflow will resume on the next schedule."
               else
                 echo "::error::Upstream sync conflict; see open issue #${existing}"
               fi
