@@ -166,37 +166,36 @@ jobs:
 
   # The packages do not carry the remote servers: the app downloads the one an SSH host needs
   # from the update channel. They become release assets here, deployed to winc.si with the rest.
-  # Staging remote-server release assets is only used by the disabled publish job.
-  # server-assets:
-  #   name: Stage remote servers
-  #   needs: [prepare, remote-servers, windows-servers]
-  #   if: needs.prepare.outputs.release-tag != '' || inputs.targets == '' || inputs.targets == 'all'
-  #   runs-on: ubuntu-24.04
-  #   steps:
-  #     - uses: actions/checkout@v7
-  #       with:
-  #         ref: ${{ github.sha }}
-  #     - uses: actions/setup-node@v7
-  #       with:
-  #         node-version: "26.12.1"
-  #         package-manager-cache: false
-  #     - name: Download remote servers
-  #       uses: actions/download-artifact@v8
-  #       with:
-  #         pattern: remote-servers*
-  #         merge-multiple: true
-  #         path: target/remote-server
-  #     - name: Stage release assets
-  #       run: |
-  #         node release/common/servers.mjs stage --dir target/remote-server \
-  #           --out "$RUNNER_TEMP/release-assets"
-  #     - uses: actions/upload-artifact@v7
-  #       with:
-  #         name: release-assets-servers
-  #         path: ${{ runner.temp }}/release-assets
-  #         compression-level: 0
-  #         if-no-files-found: error
-  #         overwrite: true
+  server-assets:
+    name: Stage remote servers
+    needs: [prepare, remote-servers, windows-servers]
+    if: needs.prepare.outputs.release-tag != '' || inputs.targets == '' || inputs.targets == 'all'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26.12.1"
+          package-manager-cache: false
+      - name: Download remote servers
+        uses: actions/download-artifact@v8
+        with:
+          pattern: remote-servers*
+          merge-multiple: true
+          path: target/remote-server
+      - name: Stage release assets
+        run: |
+          node release/common/servers.mjs stage --dir target/remote-server \
+            --out "$RUNNER_TEMP/release-assets"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-assets-servers
+          path: ${{ runner.temp }}/release-assets
+          compression-level: 0
+          if-no-files-found: error
+          overwrite: true
 
   # macOS platform is disabled: macOS packaging/signing needs a hosted macOS runner and the
   # shared runner pool is unavailable. Uncomment both jobs (and restore them in `publish`) to
@@ -307,44 +306,45 @@ jobs:
   #     environment: ${{ needs.prepare.outputs.channel == 'nightly' && 'nightly' || 'release' }}
   #   secrets: inherit
 
-  # Disabled together with the macOS jobs: publish.mjs requires the full Linux + Windows + macOS
-  # asset set for a release. Restore this job (with the macOS jobs in `needs`) after macOS is
-  # re-enabled.
-  # publish:
-  #   name: Assemble draft release
-  #   needs: [prepare, server-assets, macos-arm64, macos-x64, linux-x64, linux-arm64, windows-x64, windows-arm64]
-  #   if: needs.prepare.outputs.release-tag != ''
-  #   runs-on: ubuntu-24.04
-  #   permissions:
-  #     contents: write
-  #   steps:
-  #     - uses: actions/checkout@v7
-  #       with:
-  #         ref: ${{ github.sha }}
-  #     - name: Verify publication source
-  #       env:
-  #         SOURCE_SHA: ${{ needs.prepare.outputs.source-sha }}
-  #         RELEASE_TAG: ${{ needs.prepare.outputs.release-tag }}
-  #       run: node release/common/source.mjs
-  #     - uses: actions/setup-node@v7
-  #       with:
-  #         node-version: "26.12.1"
-  #         package-manager-cache: false
-  #     - name: Download verified release assets
-  #       uses: actions/download-artifact@v8
-  #       with:
-  #         pattern: release-assets-*
-  #         path: release-assets
-  #         merge-multiple: true
-  #     # One writer creates the draft (or publishes a nightly prerelease) and SHA256SUMS only after
-  #     # all six targets pass verification. Publishing stable/beta drafts remains a human step.
-  #     - name: Upload release assets
-  #       env:
-  #         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-  #         GH_REPO: ${{ github.repository }}
-  #         RELEASE_TAG: ${{ needs.prepare.outputs.release-tag }}
-  #         SOURCE_SHA: ${{ needs.prepare.outputs.source-sha }}
-  #         CHANNEL: ${{ needs.prepare.outputs.channel }}
-  #       run: |
-  #         node release/common/publish.mjs \
-  #           --tag "$RELEASE_TAG" --sha "$SOURCE_SHA" --dir release-assets --publish
+  publish:
+    name: Assemble draft release
+    # Only Windows x64 is built while the other platforms are disabled, so publish only its assets
+    # (plus the remote servers). Restore the full needs list and drop --platforms when the other
+    # platform jobs are re-enabled.
+    needs: [prepare, server-assets, windows-x64]
+    if: needs.prepare.outputs.release-tag != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - name: Verify publication source
+        env:
+          SOURCE_SHA: ${{ needs.prepare.outputs.source-sha }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.release-tag }}
+        run: node release/common/source.mjs
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26.12.1"
+          package-manager-cache: false
+      - name: Download verified release assets
+        uses: actions/download-artifact@v8
+        with:
+          pattern: release-assets-*
+          path: release-assets
+          merge-multiple: true
+      # One writer uploads the Windows x64 assets and remote servers, writes SHA256SUMS and
+      # publishes the release.
+      - name: Upload release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.release-tag }}
+          SOURCE_SHA: ${{ needs.prepare.outputs.source-sha }}
+          CHANNEL: ${{ needs.prepare.outputs.channel }}
+        run: |
+          node release/common/publish.mjs \
+            --tag "$RELEASE_TAG" --sha "$SOURCE_SHA" --dir release-assets --publish \
+            --platforms windows-x64
