@@ -48,7 +48,7 @@ jobs:
   dispatch:
     name: Dispatch release on its tag
     if: >-
-      (github.repository == 'DEEIX-AI/Winc' || github.repository == 'lzwdot/Winc')
+      github.repository == 'DEEIX-AI/Winc'
       && inputs.release_tag != '' && github.ref_type != 'tag'
     runs-on: ubuntu-24.04
     permissions:
@@ -69,7 +69,7 @@ jobs:
     name: Prepare shared inputs
     # Forks have no signing secrets; the later jobs need this one and are skipped with it.
     if: >-
-      (github.repository == 'DEEIX-AI/Winc' || github.repository == 'lzwdot/Winc')
+      github.repository == 'DEEIX-AI/Winc'
       && (inputs.release_tag == '' || github.ref_type == 'tag')
     uses: ./.github/workflows/release-prepare.yml
     with:
@@ -340,12 +340,10 @@ jobs:
           args=(--tag "$RELEASE_TAG" --sha "$SOURCE_SHA" --dir release-assets)
           if [[ "$CHANNEL" == nightly ]]; then
             args+=(--publish --keep-nightly 14)
-          elif [[ "$GITHUB_REPOSITORY" == "lzwdot/Winc" ]]; then
-            args+=(--publish)
           fi
           node release/common/publish.mjs "${args[@]}"
       - name: Notify Winc.si for nightly release
-        if: needs.prepare.outputs.channel == 'nightly' && github.repository == 'DEEIX-AI/Winc'
+        if: needs.prepare.outputs.channel == 'nightly'
         env:
           GH_TOKEN: ${{ secrets.WINC_SITE_DISPATCH_TOKEN }}
           TAG: ${{ needs.prepare.outputs.release-tag }}

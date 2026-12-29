@@ -184,7 +184,7 @@ impl Layout {
             sidebar_card.h,
         );
         // 左端有窗口按钮（macOS 红绿灯、Linux 左端按钮）时，标题行让给它们；否则侧栏标题行直接
-        // 顶到卡片上沿，不再留出空的标题行。
+        // 顶到卡片上沿，不再留出空的顶部标题行。
         let sidebar_top = if left_end > 0.0 { TOP_BAR_END } else { m };
         let sidebar_header = Rect::new(sidebar.x, sidebar_top, sidebar.w, SIDEBAR_HEADER);
         let tree = Rect::new(

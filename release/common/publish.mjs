@@ -71,7 +71,7 @@ function existingDraft(releases, tag) {
   return matches[0];
 }
 
-export function releaseNotes(version, { tag = `v${version}`, repository = "lzwdot/Winc" } = {}) {
+export function releaseNotes(version, { tag = `v${version}`, repository = "DEEIX-AI/Winc" } = {}) {
   const stem = `Winc-${version}`;
   const base = `https://github.com/${repository}/releases/download/${encodeURIComponent(tag)}`;
   const link = (label, file) => `[${label}](${base}/${encodeURIComponent(file)})`;
@@ -141,8 +141,8 @@ async function main() {
   const directory = value("--dir");
   const version = workspaceVersion(process.cwd());
   const channel = channelOf(version);
-  if (keepNightly > 0 && channel !== "nightly") {
-    throw new Error("--keep-nightly is allowed only for nightly releases");
+  if ((publish || keepNightly > 0) && channel !== "nightly") {
+    throw new Error("--publish and --keep-nightly are allowed only for nightly releases");
   }
   const files = await assembleRelease({ version, tag, directory });
   // A dry run exercises manifest/checksum generation without a GitHub write.
@@ -165,6 +165,7 @@ async function main() {
     if (!tagSha) throw new Error(`${tag} does not exist on GitHub`);
     if (tagSha !== sha) throw new Error(`${tag} moved since the build started (${sha} -> ${tagSha})`);
   } else if (untaggedMain) {
+    if (publish) throw new Error("--publish requires a tag ref; main builds always assemble a draft release");
     if (tagSha) throw new Error(`${tag} is already tagged on GitHub (${tagSha}); raise VERSION before releasing`);
   } else {
     throw new Error(`refusing to publish ${tag} from ${ref || "(unknown ref)"}; expected refs/heads/main or refs/tags/${tag}`);
@@ -198,9 +199,7 @@ async function main() {
   gh(["release", "upload", tag, ...files.map((name) => join(directory, name)), "--repo", repository, "--clobber"]);
   if (publish) {
     release = JSON.parse(gh(["api", "--method", "PATCH", `repos/${repository}/releases/${release.id}`, "--input", "-"], JSON.stringify({
-      draft: false,
-      prerelease: version.includes("-"),
-      make_latest: channel === "stable" ? "true" : "false",
+      draft: false, prerelease: true, make_latest: "false",
     })));
   }
   if (keepNightly > 0) {

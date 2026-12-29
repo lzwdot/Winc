@@ -68,16 +68,15 @@ use workspace::top_bar::{draw_top_bar, draw_window_controls};
 /// 新的结果还没有到达时，上一次的结果（搜索对话框的各处匹配、重新读取的日志）的不透明度。
 const STALE_ALPHA: f32 = 0.45;
 
-/// 返回本帧的底色矩形：侧栏、活动栏、顶栏、编辑区的底色，由 [`draw`] 最先绘制。
+/// 返回本帧的底色矩形：侧栏、顶栏、编辑区的底色，由 [`draw`] 最先绘制。
 ///
 /// `App::declare_base` 事先向渲染器声明，使其随窗口背景色一趟绘制（见 [`Frame::base`]）。
-/// 侧栏收起时其卡片矩形位于窗口之外，活动栏始终留在窗口左侧。
-pub(crate) fn base(app: &App) -> [(Rect, Color); 4] {
+/// 侧栏收起时其卡片矩形位于窗口之外，活动栏由 [`workspace::panel::draw_activity_bar`] 绘制。
+pub(crate) fn base(app: &App) -> [(Rect, Color); 3] {
     let (l, p) = (&app.layout, &*app.palette);
     let content = app.panes.card.unwrap_or(l.editor);
     [
         (l.sidebar_card, p.sidebar_bg),
-        (l.activity_bar, workspace::panel::activity_bar_bg(p)),
         (l.top_bar, p.editor_bg),
         // 拆分后编辑区只是前台窗格的那一块：底色铺满整个卡片。
         (content, p.editor_bg),

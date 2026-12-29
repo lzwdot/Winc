@@ -31,12 +31,6 @@ const ACTIVITY_HOVER_INSET: (f32, f32) = (3.0, 2.0);
 /// 其下的文本在该区域内逐渐淡出，而不是被直接截断。
 const COVER_FADE: f32 = 20.0;
 
-/// 返回活动栏的底色：在侧栏卡片底色上叠两层悬停色，比侧栏明显亮一档（深色）或暗一档
-/// （浅色），看起来是一条独立的活动栏而不是空白间隙。
-pub(in crate::view) fn activity_bar_bg(p: &Palette) -> Color {
-    over(over(p.sidebar_bg, p.hover), p.hover)
-}
-
 /// 绘制左侧活动栏（文件、搜索、提交及插件提供的视图）。
 ///
 /// 图标纵向排列在栏内，侧栏收起时也保持可见；当前视图图标用正文色，并在栏左侧显示一道强调色
@@ -51,7 +45,8 @@ pub(in crate::view) fn draw_activity_bar(app: &App, frame: &mut Frame<'_>) {
         return;
     }
     let clip = bar;
-    let bg = activity_bar_bg(p);
+    // 在侧栏卡片底色上叠两层悬停色，让活动栏与侧栏区分开。
+    let bg = over(over(p.sidebar_bg, p.hover), p.hover);
     frame.rect_clipped(bar, 0.0, bg, clip);
     // 与侧栏内容之间的细分隔线：从顶栏下沿开始，底部留出卡片的圆角。
     let divider = Rect::new(bar.right() - 1.0, bar.y, 1.0, (bar.h - 8.0).max(0.0));
