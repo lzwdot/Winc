@@ -294,63 +294,6 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-  # Same queue-cancellation retry as Release: hosted macOS runners can stay saturated long enough
-  # for a queued job to be cancelled before it starts. Retry only queue cancellations, up to three
-  # times.
-  retry-macos-queue:
-    name: Retry queued macOS jobs
-    needs: [prepare, validate, verify-macos, publish]
-    if: >-
-      always()
-      && needs.verify-macos.result != 'success'
-      && github.run_attempt < 4
-    runs-on: ubuntu-24.04
-    permissions:
-      actions: write
-      checks: read
-    steps:
-      - name: Re-run jobs cancelled before a runner was assigned
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          RUN_ID: ${{ github.run_id }}
-          ATTEMPT: ${{ github.run_attempt }}
-        run: |
-          set -euo pipefail
-          jobs="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100&filter=latest" --paginate --slurp)"
-          ids="$(printf '%s' "$jobs" | node --input-type=module -e '
-            import { readFileSync } from "node:fs";
-            const pages = JSON.parse(readFileSync(0, "utf8"));
-            const jobs = pages.flatMap((page) => page.jobs ?? []);
-            const blocked = jobs.filter((job) =>
-              !job.status || job.status === "completed")
-              .filter((job) => !["success", "skipped", "neutral"].includes(job.conclusion ?? ""));
-            const isMacQueueJob = (job) =>
-              /\/ Package and sign$/.test(job.name) || /^Verify macOS \(/.test(job.name);
-            const queued = blocked.filter((job) =>
-              job.conclusion === "cancelled" && job.runner_id === 0 && isMacQueueJob(job));
-            if (blocked.length > 0 && queued.length === blocked.length) {
-              process.stdout.write(queued.map((job) => job.id).join(" "));
-            }
-          ')"
-          if [[ -z "$ids" ]]; then
-            echo "No macOS queue cancellation to retry." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          for id in $ids; do
-            annotations="$(gh api "repos/$GH_REPO/check-runs/$id/annotations?per_page=100")"
-            if [[ "$annotations" != *"not acquired by Runner of type hosted"* ]]; then
-              echo "Job $id was cancelled for another reason; leaving the run for manual retry." >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-          done
-          gh api -X POST "repos/$GH_REPO/actions/runs/$RUN_ID/rerun-failed-jobs"
-          {
-            echo "### macOS queue retry"
-            echo
-            echo "Attempt $ATTEMPT: hosted macOS runner was not acquired for job(s) ${ids// /, }; re-running failed jobs."
-          } >> "$GITHUB_STEP_SUMMARY"
-
   publish:
     name: Assemble draft release
     needs: [prepare, validate, verify-macos]
