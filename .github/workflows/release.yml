@@ -166,36 +166,37 @@ jobs:
 
   # The packages do not carry the remote servers: the app downloads the one an SSH host needs
   # from the update channel. They become release assets here, deployed to winc.si with the rest.
-  server-assets:
-    name: Stage remote servers
-    needs: [prepare, remote-servers, windows-servers]
-    if: needs.prepare.outputs.release-tag != '' || inputs.targets == '' || inputs.targets == 'all'
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.sha }}
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "26.12.1"
-          package-manager-cache: false
-      - name: Download remote servers
-        uses: actions/download-artifact@v8
-        with:
-          pattern: remote-servers*
-          merge-multiple: true
-          path: target/remote-server
-      - name: Stage release assets
-        run: |
-          node release/common/servers.mjs stage --dir target/remote-server \
-            --out "$RUNNER_TEMP/release-assets"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: release-assets-servers
-          path: ${{ runner.temp }}/release-assets
-          compression-level: 0
-          if-no-files-found: error
-          overwrite: true
+  # Staging remote-server release assets is only used by the disabled publish job.
+  # server-assets:
+  #   name: Stage remote servers
+  #   needs: [prepare, remote-servers, windows-servers]
+  #   if: needs.prepare.outputs.release-tag != '' || inputs.targets == '' || inputs.targets == 'all'
+  #   runs-on: ubuntu-24.04
+  #   steps:
+  #     - uses: actions/checkout@v7
+  #       with:
+  #         ref: ${{ github.sha }}
+  #     - uses: actions/setup-node@v7
+  #       with:
+  #         node-version: "26.12.1"
+  #         package-manager-cache: false
+  #     - name: Download remote servers
+  #       uses: actions/download-artifact@v8
+  #       with:
+  #         pattern: remote-servers*
+  #         merge-multiple: true
+  #         path: target/remote-server
+  #     - name: Stage release assets
+  #       run: |
+  #         node release/common/servers.mjs stage --dir target/remote-server \
+  #           --out "$RUNNER_TEMP/release-assets"
+  #     - uses: actions/upload-artifact@v7
+  #       with:
+  #         name: release-assets-servers
+  #         path: ${{ runner.temp }}/release-assets
+  #         compression-level: 0
+  #         if-no-files-found: error
+  #         overwrite: true
 
   # macOS platform is disabled: macOS packaging/signing needs a hosted macOS runner and the
   # shared runner pool is unavailable. Uncomment both jobs (and restore them in `publish`) to
@@ -234,31 +235,33 @@ jobs:
   #     environment: ${{ needs.prepare.outputs.channel == 'nightly' && 'nightly' || 'release' }}
   #   secrets: inherit
 
-  linux-x64:
-    name: Linux x64
-    needs: [prepare, remote-servers, windows-servers]
-    if: >-
-      needs.prepare.outputs.release-tag != '' || inputs.targets == ''
-      || inputs.targets == 'all' || inputs.targets == 'linux'
-    uses: ./.github/workflows/release-linux.yml
-    with:
-      source-sha: ${{ needs.prepare.outputs.source-sha }}
-      arch: x64
-      environment: ${{ needs.prepare.outputs.channel == 'nightly' && 'nightly' || 'release' }}
-    secrets: inherit
-
-  linux-arm64:
-    name: Linux arm64
-    needs: [prepare, remote-servers, windows-servers]
-    if: >-
-      needs.prepare.outputs.release-tag != '' || inputs.targets == ''
-      || inputs.targets == 'all' || inputs.targets == 'linux'
-    uses: ./.github/workflows/release-linux.yml
-    with:
-      source-sha: ${{ needs.prepare.outputs.source-sha }}
-      arch: arm64
-      environment: ${{ needs.prepare.outputs.channel == 'nightly' && 'nightly' || 'release' }}
-    secrets: inherit
+  # Other platforms are disabled; only Windows x64 builds for now. Uncomment these jobs to build
+  # Linux again.
+  # linux-x64:
+  #   name: Linux x64
+  #   needs: [prepare, remote-servers, windows-servers]
+  #   if: >-
+  #     needs.prepare.outputs.release-tag != '' || inputs.targets == ''
+  #     || inputs.targets == 'all' || inputs.targets == 'linux'
+  #   uses: ./.github/workflows/release-linux.yml
+  #   with:
+  #     source-sha: ${{ needs.prepare.outputs.source-sha }}
+  #     arch: x64
+  #     environment: ${{ needs.prepare.outputs.channel == 'nightly' && 'nightly' || 'release' }}
+  #   secrets: inherit
+  #
+  # linux-arm64:
+  #   name: Linux arm64
+  #   needs: [prepare, remote-servers, windows-servers]
+  #   if: >-
+  #     needs.prepare.outputs.release-tag != '' || inputs.targets == ''
+  #     || inputs.targets == 'all' || inputs.targets == 'linux'
+  #   uses: ./.github/workflows/release-linux.yml
+  #   with:
+  #     source-sha: ${{ needs.prepare.outputs.source-sha }}
+  #     arch: arm64
+  #     environment: ${{ needs.prepare.outputs.channel == 'nightly' && 'nightly' || 'release' }}
+  #   secrets: inherit
 
   windows-x64:
     name: Windows x64
@@ -282,27 +285,27 @@ jobs:
       environment: ${{ needs.prepare.outputs.channel == 'nightly' && 'nightly' || 'release' }}
     secrets: inherit
 
-  windows-arm64:
-    name: Windows arm64
-    needs: [prepare, remote-servers, windows-servers]
-    if: >-
-      needs.prepare.outputs.release-tag != '' || inputs.targets == ''
-      || inputs.targets == 'all' || inputs.targets == 'windows'
-    permissions:
-      actions: read
-      contents: read
-      id-token: write
-      attestations: write
-    uses: ./.github/workflows/release-windows.yml
-    with:
-      source-sha: ${{ needs.prepare.outputs.source-sha }}
-      arch: arm64
-      signing: >-
-        ${{ (inputs.windows_signing != '' && inputs.windows_signing != 'auto')
-        && inputs.windows_signing
-        || (needs.prepare.outputs.channel == 'nightly' && 'none' || 'auto') }}
-      environment: ${{ needs.prepare.outputs.channel == 'nightly' && 'nightly' || 'release' }}
-    secrets: inherit
+  # windows-arm64:
+  #   name: Windows arm64
+  #   needs: [prepare, remote-servers, windows-servers]
+  #   if: >-
+  #     needs.prepare.outputs.release-tag != '' || inputs.targets == ''
+  #     || inputs.targets == 'all' || inputs.targets == 'windows'
+  #   permissions:
+  #     actions: read
+  #     contents: read
+  #     id-token: write
+  #     attestations: write
+  #   uses: ./.github/workflows/release-windows.yml
+  #   with:
+  #     source-sha: ${{ needs.prepare.outputs.source-sha }}
+  #     arch: arm64
+  #     signing: >-
+  #       ${{ (inputs.windows_signing != '' && inputs.windows_signing != 'auto')
+  #       && inputs.windows_signing
+  #       || (needs.prepare.outputs.channel == 'nightly' && 'none' || 'auto') }}
+  #     environment: ${{ needs.prepare.outputs.channel == 'nightly' && 'nightly' || 'release' }}
+  #   secrets: inherit
 
   # Disabled together with the macOS jobs: publish.mjs requires the full Linux + Windows + macOS
   # asset set for a release. Restore this job (with the macOS jobs in `needs`) after macOS is
