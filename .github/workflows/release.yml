@@ -76,133 +76,132 @@ jobs:
       release-tag: ${{ inputs.release_tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
       publish-main: ${{ github.ref == 'refs/heads/main' && (inputs.targets == '' || inputs.targets == 'all') }}
 
-  remote-servers:
-    name: Remote servers
-    needs: prepare
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    env:
-      CARGO_INCREMENTAL: 0
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.sha }}
-      - uses: ./.github/actions/build-setup
-        with:
-          target: x86_64-unknown-linux-musl
-          source-sha: ${{ needs.prepare.outputs.source-sha }}
-      - name: Setup macOS cross toolchain
-        uses: ShintoKosei/macos-cross-action/actions/setup@a4c4c3e84a9d6df1bd506a610ba6386792dfc956 # v1.2.0
-        with:
-          accept-apple-sdk-license: "true"
-          deployment-target: "11.0"
-          install-codesign-shim: "false"
-      # One Ubuntu job builds both Linux (static musl) and macOS (via macos-cross-action) remote
-      # servers; Darwin deployment-target and execution checks run on real macOS in macos-arm64.
-      - name: Compile remote servers
-        run: cargo xtask server
-      - name: Check the remote servers
-        run: |
-          for binary in target/remote-server/winc-server-Linux-x86_64 target/remote-server/winc-server-Linux-aarch64; do
-            # ELF: cross-built for Linux and only uploaded to hosts.
-            file -b "$binary" | grep -q '^ELF 64-bit'
-          done
-          darwin=target/remote-server/winc-server-Darwin
-          for arch in arm64 x86_64; do
-            desc="$(file -b "$darwin-$arch")"
-            echo "$(basename "$darwin-$arch"): $desc"
-            # Linux `file` prints "Mach-O 64-bit arm64 executable"; macOS prints "Mach-O 64-bit executable arm64".
-            echo "$desc" | grep -Eq "Mach-O 64-bit (executable $arch|$arch executable)"
-          done
-      - uses: actions/upload-artifact@v7
-        with:
-          name: remote-servers
-          path: target/remote-server/winc-server-*
-          compression-level: 0
-          if-no-files-found: error
-          overwrite: true
+  # Remote servers are disabled: only the Windows x64 desktop client is built and published.
+  # remote-servers:
+  #   name: Remote servers
+  #   needs: prepare
+  #   runs-on: ubuntu-24.04
+  #   timeout-minutes: 30
+  #   env:
+  #     CARGO_INCREMENTAL: 0
+  #   defaults:
+  #     run:
+  #       shell: bash
+  #   steps:
+  #     - uses: actions/checkout@v7
+  #       with:
+  #         ref: ${{ github.sha }}
+  #     - uses: ./.github/actions/build-setup
+  #       with:
+  #         target: x86_64-unknown-linux-musl
+  #         source-sha: ${{ needs.prepare.outputs.source-sha }}
+  #     - name: Setup macOS cross toolchain
+  #       uses: ShintoKosei/macos-cross-action/actions/setup@a4c4c3e84a9d6df1bd506a610ba6386792dfc956 # v1.2.0
+  #       with:
+  #         accept-apple-sdk-license: "true"
+  #         deployment-target: "11.0"
+  #         install-codesign-shim: "false"
+  #     # One Ubuntu job builds both Linux (static musl) and macOS (via macos-cross-action) remote
+  #     # servers; Darwin deployment-target and execution checks run on real macOS in macos-arm64.
+  #     - name: Compile remote servers
+  #       run: cargo xtask server
+  #     - name: Check the remote servers
+  #       run: |
+  #         for binary in target/remote-server/winc-server-Linux-x86_64 target/remote-server/winc-server-Linux-aarch64; do
+  #           # ELF: cross-built for Linux and only uploaded to hosts.
+  #           file -b "$binary" | grep -q '^ELF 64-bit'
+  #         done
+  #         darwin=target/remote-server/winc-server-Darwin
+  #         for arch in arm64 x86_64; do
+  #           desc="$(file -b "$darwin-$arch")"
+  #           echo "$(basename "$darwin-$arch"): $desc"
+  #           # Linux `file` prints "Mach-O 64-bit arm64 executable"; macOS prints "Mach-O 64-bit executable arm64".
+  #           echo "$desc" | grep -Eq "Mach-O 64-bit (executable $arch|$arch executable)"
+  #         done
+  #     - uses: actions/upload-artifact@v7
+  #       with:
+  #         name: remote-servers
+  #         path: target/remote-server/winc-server-*
+  #         compression-level: 0
+  #         if-no-files-found: error
+  #         overwrite: true
+  #
+  # windows-servers:
+  #   name: Windows remote servers
+  #   needs: prepare
+  #   runs-on: windows-2022
+  #   timeout-minutes: 30
+  #   env:
+  #     CARGO_INCREMENTAL: 0
+  #   defaults:
+  #     run:
+  #       shell: bash
+  #   steps:
+  #     - uses: actions/checkout@v7
+  #       with:
+  #         ref: ${{ github.sha }}
+  #     - uses: ./.github/actions/build-setup
+  #       with:
+  #         target: x86_64-pc-windows-msvc
+  #         source-sha: ${{ needs.prepare.outputs.source-sha }}
+  #     # The Windows servers need the MSVC linker, so only a Windows runner can build them.
+  #     - name: Compile remote servers
+  #       run: cargo xtask server windows
+  #     - name: Check the remote servers
+  #       run: |
+  #         for binary in target/remote-server/winc-server-Windows-x86_64 target/remote-server/winc-server-Windows-aarch64; do
+  #           # PE executables start with "MZ".
+  #           [ "$(head -c 2 "$binary")" = MZ ]
+  #         done
+  #         # Windows starts only files named .exe. An empty input ends the server at once; a killed
+  #         # or failed process would not exit 0.
+  #         cp target/remote-server/winc-server-Windows-x86_64 "$RUNNER_TEMP/winc-server.exe"
+  #         "$RUNNER_TEMP/winc-server.exe" </dev/null
+  #     - uses: actions/upload-artifact@v7
+  #       with:
+  #         name: remote-servers-windows
+  #         path: target/remote-server/winc-server-*
+  #         compression-level: 0
+  #         if-no-files-found: error
+  #         overwrite: true
+  #
+  # # The packages do not carry the remote servers: the app downloads the one an SSH host needs
+  # # from the update channel. They become release assets here, deployed to winc.si with the rest.
+  # server-assets:
+  #   name: Stage remote servers
+  #   needs: [prepare, remote-servers, windows-servers]
+  #   if: needs.prepare.outputs.release-tag != '' || inputs.targets == '' || inputs.targets == 'all'
+  #   runs-on: ubuntu-24.04
+  #   steps:
+  #     - uses: actions/checkout@v7
+  #       with:
+  #         ref: ${{ github.sha }}
+  #     - uses: actions/setup-node@v7
+  #       with:
+  #         node-version: "26.12.1"
+  #         package-manager-cache: false
+  #     - name: Download remote servers
+  #       uses: actions/download-artifact@v8
+  #       with:
+  #         pattern: remote-servers*
+  #         merge-multiple: true
+  #         path: target/remote-server
+  #     - name: Stage release assets
+  #       run: |
+  #         node release/common/servers.mjs stage --dir target/remote-server \
+  #           --out "$RUNNER_TEMP/release-assets"
+  #     - uses: actions/upload-artifact@v7
+  #       with:
+  #         name: release-assets-servers
+  #         path: ${{ runner.temp }}/release-assets
+  #         compression-level: 0
+  #         if-no-files-found: error
+  #         overwrite: true
 
-  windows-servers:
-    name: Windows remote servers
-    needs: prepare
-    runs-on: windows-2022
-    timeout-minutes: 30
-    env:
-      CARGO_INCREMENTAL: 0
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.sha }}
-      - uses: ./.github/actions/build-setup
-        with:
-          target: x86_64-pc-windows-msvc
-          source-sha: ${{ needs.prepare.outputs.source-sha }}
-      # The Windows servers need the MSVC linker, so only a Windows runner can build them.
-      - name: Compile remote servers
-        run: cargo xtask server windows
-      - name: Check the remote servers
-        run: |
-          for binary in target/remote-server/winc-server-Windows-x86_64 target/remote-server/winc-server-Windows-aarch64; do
-            # PE executables start with "MZ".
-            [ "$(head -c 2 "$binary")" = MZ ]
-          done
-          # Windows starts only files named .exe. An empty input ends the server at once; a killed
-          # or failed process would not exit 0.
-          cp target/remote-server/winc-server-Windows-x86_64 "$RUNNER_TEMP/winc-server.exe"
-          "$RUNNER_TEMP/winc-server.exe" </dev/null
-      - uses: actions/upload-artifact@v7
-        with:
-          name: remote-servers-windows
-          path: target/remote-server/winc-server-*
-          compression-level: 0
-          if-no-files-found: error
-          overwrite: true
-
-  # The packages do not carry the remote servers: the app downloads the one an SSH host needs
-  # from the update channel. They become release assets here, deployed to winc.si with the rest.
-  server-assets:
-    name: Stage remote servers
-    needs: [prepare, remote-servers, windows-servers]
-    if: needs.prepare.outputs.release-tag != '' || inputs.targets == '' || inputs.targets == 'all'
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.sha }}
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "26.12.1"
-          package-manager-cache: false
-      - name: Download remote servers
-        uses: actions/download-artifact@v8
-        with:
-          pattern: remote-servers*
-          merge-multiple: true
-          path: target/remote-server
-      - name: Stage release assets
-        run: |
-          node release/common/servers.mjs stage --dir target/remote-server \
-            --out "$RUNNER_TEMP/release-assets"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: release-assets-servers
-          path: ${{ runner.temp }}/release-assets
-          compression-level: 0
-          if-no-files-found: error
-          overwrite: true
-
-  # macOS platform is disabled: macOS packaging/signing needs a hosted macOS runner and the
-  # shared runner pool is unavailable. Uncomment both jobs (and restore them in `publish`) to
-  # build macOS again.
+  # Only the Windows x64 desktop client is built; macOS and Linux jobs are disabled.
   # macos-arm64:
   #   name: macOS arm64
-  #   needs: [prepare, remote-servers, windows-servers]
+  #   needs: [prepare]
   #   if: >-
   #     needs.prepare.outputs.release-tag != '' || inputs.targets == ''
   #     || inputs.targets == 'all' || inputs.targets == 'macos'
@@ -219,7 +218,7 @@ jobs:
   #
   # macos-x64:
   #   name: macOS x64
-  #   needs: [prepare, remote-servers, windows-servers]
+  #   needs: [prepare]
   #   if: >-
   #     needs.prepare.outputs.release-tag != '' || inputs.targets == ''
   #     || inputs.targets == 'all' || inputs.targets == 'macos'
@@ -233,12 +232,10 @@ jobs:
   #       && 'avrea-macos-26-8-vcpu' || 'macos-26' }}
   #     environment: ${{ needs.prepare.outputs.channel == 'nightly' && 'nightly' || 'release' }}
   #   secrets: inherit
-
-  # Other platforms are disabled; only Windows x64 builds for now. Uncomment these jobs to build
-  # Linux again.
+  #
   # linux-x64:
   #   name: Linux x64
-  #   needs: [prepare, remote-servers, windows-servers]
+  #   needs: [prepare]
   #   if: >-
   #     needs.prepare.outputs.release-tag != '' || inputs.targets == ''
   #     || inputs.targets == 'all' || inputs.targets == 'linux'
@@ -251,7 +248,7 @@ jobs:
   #
   # linux-arm64:
   #   name: Linux arm64
-  #   needs: [prepare, remote-servers, windows-servers]
+  #   needs: [prepare]
   #   if: >-
   #     needs.prepare.outputs.release-tag != '' || inputs.targets == ''
   #     || inputs.targets == 'all' || inputs.targets == 'linux'
@@ -264,7 +261,7 @@ jobs:
 
   windows-x64:
     name: Windows x64
-    needs: [prepare, remote-servers, windows-servers]
+    needs: [prepare]
     if: >-
       needs.prepare.outputs.release-tag != '' || inputs.targets == ''
       || inputs.targets == 'all' || inputs.targets == 'windows'
@@ -286,7 +283,7 @@ jobs:
 
   # windows-arm64:
   #   name: Windows arm64
-  #   needs: [prepare, remote-servers, windows-servers]
+  #   needs: [prepare]
   #   if: >-
   #     needs.prepare.outputs.release-tag != '' || inputs.targets == ''
   #     || inputs.targets == 'all' || inputs.targets == 'windows'
@@ -308,10 +305,9 @@ jobs:
 
   publish:
     name: Assemble draft release
-    # Only Windows x64 is built while the other platforms are disabled, so publish only its assets
-    # (plus the remote servers). Restore the full needs list and drop --platforms when the other
-    # platform jobs are re-enabled.
-    needs: [prepare, server-assets, windows-x64]
+    # Only the Windows x64 desktop client is published; remote servers and other platforms are
+    # disabled. Restore the full needs list and drop the publish.mjs flags when re-enabled.
+    needs: [prepare, windows-x64]
     if: needs.prepare.outputs.release-tag != ''
     runs-on: ubuntu-24.04
     permissions:
@@ -335,8 +331,8 @@ jobs:
           pattern: release-assets-*
           path: release-assets
           merge-multiple: true
-      # One writer uploads the Windows x64 assets and remote servers, writes SHA256SUMS and
-      # publishes the release.
+      # One writer uploads the Windows x64 desktop client assets, writes SHA256SUMS and publishes
+      # the release.
       - name: Upload release assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -347,4 +343,4 @@ jobs:
         run: |
           node release/common/publish.mjs \
             --tag "$RELEASE_TAG" --sha "$SOURCE_SHA" --dir release-assets --publish \
-            --platforms windows-x64
+            --platforms windows-x64 --without-servers

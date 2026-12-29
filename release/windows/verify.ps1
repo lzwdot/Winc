@@ -1,8 +1,8 @@
 param([string]$Target = 'x86_64-pc-windows-msvc')
 $ErrorActionPreference = 'Stop'
-$platform, $wslServer = switch ($Target) {
-    'x86_64-pc-windows-msvc'  { 'windows-x64', 'winc-server-Linux-x86_64' }
-    'aarch64-pc-windows-msvc' { 'windows-arm64', 'winc-server-Linux-aarch64' }
+$platform = switch ($Target) {
+    'x86_64-pc-windows-msvc'  { 'windows-x64' }
+    'aarch64-pc-windows-msvc' { 'windows-arm64' }
     default { throw "unsupported Windows target: $Target" }
 }
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
@@ -50,13 +50,12 @@ foreach ($kind in @('nsis', 'msi')) {
             $process = Start-Process msiexec.exe -ArgumentList "/i `"$setup`" /qn /norestart INSTALLFOLDER=`"$directory`"" -Wait -PassThru
         }
         if ($process.ExitCode -notin @(0, 1641, 3010)) { throw "$kind installation failed: $($process.ExitCode)" }
-        foreach ($file in @('winc.exe', 'winc-pty.exe', 'conpty.dll', 'OpenConsole.exe', 'winc-installation', $wslServer, 'bin/winc', 'bin/winc.cmd')) {
+        foreach ($file in @('winc.exe', 'winc-pty.exe', 'conpty.dll', 'OpenConsole.exe', 'winc-installation', 'bin/winc', 'bin/winc.cmd')) {
             if (-not (Test-Path "$directory/$file")) { throw "${kind}: missing $file" }
         }
         if (Test-Path "$directory/winc-watch") { throw "${kind}: legacy winc-watch is installed" }
-        # Only the matching-architecture Linux server is bundled for offline WSL support.
         $servers = @(Get-ChildItem -LiteralPath $directory -Filter 'winc-server-*' -File | Select-Object -ExpandProperty Name)
-        if ($servers.Count -ne 1 -or $servers[0] -ne $wslServer) { throw "${kind}: expected only $wslServer, found: $($servers -join ', ')" }
+        if ($servers.Count -ne 0) { throw "${kind}: unexpected servers: $($servers -join ', ')" }
         if ((Get-Content "$directory/bin/winc" -Raw) -match "`r") { throw "${kind}: bin/winc has CRLF line endings" }
         if ((Get-CommandPath $kind) -notcontains "$directory\bin") { throw "${kind}: bin is not on the Path" }
         if ((Get-Content "$directory/winc-installation" -Raw).Trim() -ne $kind) { throw 'incorrect installation marker' }
@@ -218,7 +217,7 @@ foreach ($kind in @('nsis', 'msi')) {
             $uninstall = Start-Process msiexec.exe -ArgumentList "/x `"$setup`" /qn /norestart" -Wait -PassThru
         }
     }
-    foreach ($file in @('conpty.dll', 'OpenConsole.exe', $wslServer)) {
+    foreach ($file in @('conpty.dll', 'OpenConsole.exe')) {
         if (Test-Path "$directory/$file") { throw "${kind}: uninstall left $file behind" }
     }
     if ((Get-CommandPath $kind) -contains "$directory\bin") { throw "${kind}: uninstall left bin on the Path" }
@@ -234,4 +233,4 @@ foreach ($kind in @('nsis', 'msi')) {
 }
 Expand-Archive "$bundle/portable/Winc-$version-$platform-portable.zip" "$work/portable" -Force
 $portableServers = @(Get-ChildItem -LiteralPath "$work/portable" -Filter 'winc-server-*' -File | Select-Object -ExpandProperty Name)
-if ((Test-Path "$work/portable/winc-installation") -or -not (Test-Path "$work/portable/winc-pty.exe") -or -not (Test-Path "$work/portable/conpty.dll") -or -not (Test-Path "$work/portable/OpenConsole.exe") -or -not (Test-Path "$work/portable/bin/winc") -or (Test-Path "$work/portable/winc-watch") -or $portableServers.Count -ne 1 -or $portableServers[0] -ne $wslServer -or -not (Test-Path "$work/portable/data/README.txt")) { throw 'invalid portable layout' }
+if ((Test-Path "$work/portable/winc-installation") -or -not (Test-Path "$work/portable/winc-pty.exe") -or -not (Test-Path "$work/portable/conpty.dll") -or -not (Test-Path "$work/portable/OpenConsole.exe") -or -not (Test-Path "$work/portable/bin/winc") -or (Test-Path "$work/portable/winc-watch") -or $portableServers.Count -ne 0 -or -not (Test-Path "$work/portable/data/README.txt")) { throw 'invalid portable layout' }

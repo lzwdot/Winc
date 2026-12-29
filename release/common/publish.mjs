@@ -41,13 +41,14 @@ function formatChecksums(entries) {
   return lines.map(({ line }) => `${line}\n`).join("");
 }
 
-// The files of the selected platforms and every remote server must be present, and nothing else.
-function releaseFiles({ version, tag, directory, platforms }) {
+// The selected platforms' files and (unless disabled) every remote server must be present, and
+// nothing else.
+function releaseFiles({ version, tag, directory, platforms, includeServers }) {
   if (tag !== `v${version}`) throw new Error(`Tag ${tag} does not match the VERSION file ${version}`);
   const files = [
     ...platforms.flatMap((platform) =>
       releaseAssets(platform, version).map((spec) => spec.name)),
-    ...serverSystems.map((system) => serverAsset(version, system)),
+    ...(includeServers ? serverSystems.map((system) => serverAsset(version, system)) : []),
   ];
   for (const name of files) requireFile(join(directory, name));
   const allowed = new Set([...files, CHECKSUMS_FILE]);
@@ -71,7 +72,7 @@ function existingDraft(releases, tag) {
   return matches[0];
 }
 
-export function releaseNotes(version, { tag = `v${version}`, repository = "lzwdot/Winc", platforms = releasePlatforms } = {}) {
+export function releaseNotes(version, { tag = `v${version}`, repository = "lzwdot/Winc", platforms = releasePlatforms, includeServers = true } = {}) {
   const stem = `Winc-${version}`;
   const base = `https://github.com/${repository}/releases/download/${encodeURIComponent(tag)}`;
   const link = (label, file) => `[${label}](${base}/${encodeURIComponent(file)})`;
@@ -134,11 +135,12 @@ ${rows}`);
 
 `
     : "";
+  const serverNote = includeServers ? ", and `winc-server-*` are the remote servers downloaded automatically for SSH hosts" : "";
   return `${header}### ⏬ Download
 
 ${sections.join("\n\n")}
 
-Checksums are in ${link("SHA256SUMS", "SHA256SUMS")}. The signed \`appcast-*.xml\` files are the in-app update feeds, and \`winc-server-*\` are the remote servers downloaded automatically for SSH hosts.
+Checksums are in ${link("SHA256SUMS", "SHA256SUMS")}. The signed \`appcast-*.xml\` files are the in-app update feeds${serverNote}.
 `;
 }
 
@@ -164,10 +166,11 @@ async function main() {
   const unknownPlatforms = selectedPlatforms.filter((platform) => !releasePlatforms.includes(platform));
   if (unknownPlatforms.length) throw new Error(`unsupported release platform: ${unknownPlatforms.join(", ")}`);
   if (new Set(selectedPlatforms).size !== selectedPlatforms.length) throw new Error("duplicate --platforms entry");
+  const includeServers = !args.includes("--without-servers");
   if (keepNightly > 0 && channel !== "nightly") {
     throw new Error("--keep-nightly is allowed only for nightly releases");
   }
-  const files = await assembleRelease({ version, tag, directory, platforms: selectedPlatforms });
+  const files = await assembleRelease({ version, tag, directory, platforms: selectedPlatforms, includeServers });
   // A dry run exercises manifest/checksum generation without a GitHub write.
   if (args.includes("--dry-run")) {
     console.log(files.join("\n"));
@@ -205,7 +208,7 @@ async function main() {
     // the tag atomically when a maintainer publishes the draft.
     const body = {
       tag_name: tag, name: tag, draft: true,
-      prerelease: version.includes("-"), body: releaseNotes(version, { tag, repository, platforms: selectedPlatforms }),
+      prerelease: version.includes("-"), body: releaseNotes(version, { tag, repository, platforms: selectedPlatforms, includeServers }),
       ...(untaggedMain ? { target_commitish: sha } : {}),
     };
     release = JSON.parse(gh(["api", "--method", "POST", `repos/${repository}/releases`, "--input", "-"], JSON.stringify(body)));
@@ -214,7 +217,7 @@ async function main() {
     // the maintainer created an empty draft manually (e.g. to upload locally signed macOS DMGs).
     const patch = {
       target_commitish: sha,
-      ...(!release.body?.trim() ? { body: releaseNotes(version, { tag, repository, platforms: selectedPlatforms }) } : {}),
+      ...(!release.body?.trim() ? { body: releaseNotes(version, { tag, repository, platforms: selectedPlatforms, includeServers }) } : {}),
     };
     release = JSON.parse(gh(["api", "--method", "PATCH", `repos/${repository}/releases/${release.id}`, "--input", "-"], JSON.stringify(patch)));
   }
