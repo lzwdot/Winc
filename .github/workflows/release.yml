@@ -320,10 +320,12 @@ jobs:
       - windows-x64
       - windows-arm64
       - publish
+    # Do not test for `== 'cancelled'`: a reusable-workflow caller can report `failure` when a
+    # called job is cancelled. Let the step below decide from the jobs and their annotations.
     if: >-
       always()
-      && (needs.macos-arm64.result == 'cancelled' || needs.macos-x64.result == 'cancelled')
       && github.run_attempt < 4
+      && (needs.macos-arm64.result != 'success' || needs.macos-x64.result != 'success')
     runs-on: ubuntu-24.04
     permissions:
       actions: write

@@ -302,7 +302,7 @@ jobs:
     needs: [prepare, validate, verify-macos, publish]
     if: >-
       always()
-      && needs.verify-macos.result == 'cancelled'
+      && needs.verify-macos.result != 'success'
       && github.run_attempt < 4
     runs-on: ubuntu-24.04
     permissions:
