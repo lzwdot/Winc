@@ -60,5 +60,25 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
         run: |
+          set -euo pipefail
+          started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           gh workflow run release.yml --ref refs/heads/main
-          echo "Dispatched Release for ${RELEASE_TAG} on main (${GITHUB_SHA:0:12}). Public tag will be created atomically when the draft release is published." >> "$GITHUB_STEP_SUMMARY"
+          run_id=""
+          for _ in $(seq 1 30); do
+            run_id="$(gh run list --repo "$GH_REPO" --workflow release.yml --event workflow_dispatch --limit 20 \
+              --json databaseId,headSha,createdAt | SHA="$GITHUB_SHA" SINCE="$started" node --input-type=module -e '
+              import { readFileSync } from "node:fs";
+              const runs = JSON.parse(readFileSync(0, "utf8"));
+              const matches = runs
+                .filter((run) => run.headSha === process.env.SHA && run.createdAt >= process.env.SINCE)
+                .sort((a, b) => b.databaseId - a.databaseId);
+              if (matches.length) process.stdout.write(String(matches[0].databaseId));
+            ')"
+            [[ -n "$run_id" ]] && break
+            sleep 2
+          done
+          [[ -n "$run_id" ]] || { echo "::error::could not find the dispatched Release run"; exit 1; }
+          # A workflow dispatched with GITHUB_TOKEN does not emit workflow_run events, so dispatch
+          # the watcher explicitly; workflow_dispatch always creates a run.
+          gh workflow run retry-queued-macos.yml --ref refs/heads/main -f run_id="$run_id"
+          echo "Dispatched Release for ${RELEASE_TAG} on main (${GITHUB_SHA:0:12}) as run ${run_id}. Public tag will be created atomically when the draft release is published." >> "$GITHUB_STEP_SUMMARY"
