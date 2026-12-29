@@ -205,17 +205,11 @@ impl Layout {
         let main_w = (width - m - main_x).max(0.0);
         let top_bar = Rect::new(main_x, m, main_w, TOP_BAR);
 
-        // 侧栏开关固定在红绿灯右侧，侧栏展开、收起和动画期间位置不变，连续点击时无需重新定位。
-        // 侧栏收起时标签从开关右侧开始，与开关相隔 `TAB_GAP`，和标签之间的间距相同；
-        // 侧栏展开时开关右边是视图切换图标（`view_tabs`）。
-        let button_y = m + (TOP_BAR - BUTTON) / 2.0;
-        let sidebar_button = Rect::new(
-            first_button_x(SIDEBAR_WIDTH, left_end),
-            button_y,
-            BUTTON,
-            BUTTON,
-        );
-        let tabs_x = (main_x + TAB_INSET).max(sidebar_button.right() + TAB_GAP);
+        // 侧栏开关固定在活动栏底部，侧栏展开、收起和动画期间位置不变，连续点击时无需重新定位。
+        // 顶栏左端有窗口按钮时，标签仍从按钮右侧留出间隔开始。
+        let sidebar_button = activity_toggle(activity_bar);
+        let tabs_x =
+            (main_x + TAB_INSET).max(first_button_x(SIDEBAR_WIDTH, left_end) + BUTTON + TAB_GAP);
         // 标签栏延伸到顶栏右端：查找由快捷键打开，设置的入口位于菜单栏和命令面板中。
         let tabs = Rect::new(
             tabs_x,

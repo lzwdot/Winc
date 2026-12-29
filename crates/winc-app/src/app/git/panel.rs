@@ -624,6 +624,7 @@ impl App {
         ] {
             rect.h = (rect.h - cut).max(0.0);
         }
+        l.sidebar_button = winc_layout::activity_toggle(l.activity_bar);
         l.git_panel = Rect::new(left, bottom - cut + ISLAND_GAP, right - left, h);
         // 过渡中上沿不能拖。
         if share >= 1.0 {

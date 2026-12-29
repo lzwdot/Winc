@@ -6,7 +6,6 @@ use super::*;
 use crate::app::bar_buttons::{BuiltinButton, PLACED, STATUS};
 use crate::app::plugins::{ICON_EDGE, MORE_BUTTON, VisibleButton};
 use crate::app::{BarButtonId, StatusItem};
-use winc_keymap::Action;
 
 pub(super) fn draw_placed_buttons(
     app: &App,
@@ -116,10 +115,6 @@ pub(super) fn draw_status_builtins(
 ) -> Vec<(Rect, Action)> {
     let mut hits = Vec::new();
     for button in &STATUS {
-        // 设置按钮画在左侧活动栏底部，不在状态栏里重复显示。
-        if button.action == Action::Settings {
-            continue;
-        }
         let (share, _) = button.reveal(app);
         if share <= 0.0 {
             continue;

@@ -6,8 +6,7 @@ use cpui_render::{Font, Frame, Rect};
 use winc_i18n::t;
 
 use super::*;
-use crate::app::{BarButtonId, Focus, OutlineTarget, ResultRow, SyncState};
-use winc_keymap::Action;
+use crate::app::{Focus, OutlineTarget, ResultRow, SyncState};
 use winc_layout::{
     PANEL_CHEVRON, PANEL_LEFT, PANEL_TEXT, PanelButton, PanelParts, PanelTool, RowAction,
     SearchButton, SidebarView, row_actions,
@@ -138,26 +137,6 @@ pub(in crate::view) fn draw_activity_bar(app: &App, frame: &mut Frame<'_>) {
         if changed {
             draw_change_dot(frame, p, rect, base, clip);
         }
-    }
-
-    // 设置按钮固定在活动栏底部（与 VS Code 一致），悬停和提示与其他栏按钮共用。
-    let settings = winc_layout::activity_settings(bar);
-    if settings.w > 0.0 && settings.h > 0.0 {
-        let hovered = app.pointer.hover == Hover::BarButton(BarButtonId::Builtin(Action::Settings));
-        if hovered {
-            let (ix, iy) = ACTIVITY_HOVER_INSET;
-            let button = Rect::new(
-                settings.x + ix,
-                settings.y + iy,
-                (settings.w - 2.0 * ix).max(0.0),
-                (settings.h - 2.0 * iy).max(0.0),
-            );
-            if button.w > 0.0 && button.h > 0.0 {
-                frame.rect_clipped(button, RADIUS_ROW, p.hover, clip);
-            }
-        }
-        let color = if hovered { p.text } else { p.text_muted };
-        icons::gear(frame, center(settings), color, settings.intersect(clip));
     }
 }
 

@@ -166,8 +166,6 @@ pub(crate) fn first_button_x(icon_width: f32, left_end: f32) -> f32 {
 pub const ACTIVITY_BAR_W: f32 = 40.0;
 /// 活动栏中一个视图按钮的高度（逻辑像素）。
 pub const ACTIVITY_ITEM_H: f32 = 40.0;
-/// 活动栏图标区顶部的留白（逻辑像素）。
-pub const ACTIVITY_TOP_GAP: f32 = 0.0;
 /// 分段控件里相邻两段之间的缝：选中一段凸起时与旁边一段分开，不贴在一起。
 pub const SEGMENT_SPACING: f32 = 2.0;
 
@@ -177,17 +175,17 @@ pub fn min_panel_width(left_end: f32, _views: usize) -> f32 {
     toggle.max(MIN_PANEL_WIDTH).ceil()
 }
 
-/// 返回活动栏 `bar` 里各视图按钮的位置，顺序同 `views`：按钮从栏顶开始纵向排列，每个按钮
+/// 返回活动栏 `bar` 里各视图按钮的位置，顺序同 `views`：按钮从 `top` 开始纵向排列，每个按钮
 /// 占满栏宽、高 [`ACTIVITY_ITEM_H`]。
 ///
 /// 每项带一个显示比例（0–1），平时是 1：模块的视图出现、消失途中，对应的按钮按比例变矮，
 /// 下面的按钮跟着上移。
 pub fn activity_items(
     bar: Rect,
+    top: f32,
     views: impl Iterator<Item = (SidebarView, f32)> + Clone,
 ) -> impl Iterator<Item = (Rect, SidebarView)> + Clone {
-    // 顶栏那一行留给定栏顶端的侧栏开关，图标从顶栏下沿开始。
-    let mut y = bar.y.max(TOP_BAR_END) + ACTIVITY_TOP_GAP;
+    let mut y = top;
     views.map(move |(view, share)| {
         let h = ACTIVITY_ITEM_H * share.clamp(0.0, 1.0);
         let rect = Rect::new(bar.x, y, bar.w, h);
@@ -196,12 +194,13 @@ pub fn activity_items(
     })
 }
 
-/// 活动栏底部设置按钮离状态栏的间距（逻辑像素）。
-const ACTIVITY_BOTTOM_GAP: f32 = 4.0;
-
-/// 返回活动栏 `bar` 底部设置按钮的矩形：与视图按钮同宽同高，贴栏底留出 4 像素。
-pub fn activity_settings(bar: Rect) -> Rect {
-    let h = ACTIVITY_ITEM_H.min(bar.h).max(0.0);
-    let y = (bar.bottom() - ACTIVITY_ITEM_H - ACTIVITY_BOTTOM_GAP).max(bar.y);
-    Rect::new(bar.x, y, bar.w, h)
+/// 返回活动栏 `bar` 底部「显示/隐藏侧栏」按钮的矩形：按钮贴栏底居中，不留底部空隙。
+pub fn activity_toggle(bar: Rect) -> Rect {
+    let y = (bar.bottom() - BUTTON).max(bar.y);
+    Rect::new(
+        bar.x + (bar.w - BUTTON) / 2.0,
+        y,
+        BUTTON.min(bar.w).max(0.0),
+        BUTTON.min(bar.h).max(0.0),
+    )
 }
