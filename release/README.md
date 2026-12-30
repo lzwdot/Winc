@@ -148,18 +148,23 @@ Both read the published GitHub Release; neither is built here.
   update itself: it finds Scoop's record beside `winc.exe` and tells the user to run
   `scoop update winc`.
 
-### Update channel (GitHub Releases)
+### Update channel (winc.si)
 
-This fork serves the update channel from GitHub Releases at `https://github.com/lzwdot/Winc`.
-Stable releases are published directly as the latest release, so the channel URL built into the app
-is `https://github.com/lzwdot/Winc/releases/latest/download`. Prereleases point at their immutable
-release tag instead.
+The workflows only produce these files; winc.si deploys them and serves the update channel. The
+contract between the two:
+
+| Version | Channel URL built into the app |
+| --- | --- |
+| Release, such as `1.2.0` | `https://winc.si/releases` |
+| Beta prerelease, such as `1.2.0-beta.1` | `https://winc.si/releases/beta` |
+| Nightly prerelease, such as `1.2.0-nightly.1` | `https://winc.si/releases/nightly` |
 
 The app reads `<channel URL>/appcast-<platform>.xml`, and each appcast's download URLs are
-`<channel URL>/<file name>`. The release workflow publishes the appcasts and the files they list
-together with the six `winc-server-<version>-<system>` files in the same GitHub Release. Appcasts
-are signed and GitHub serves release assets unchanged. The channel URL is defined once, in
-`channelBase` in `release/common/config.mjs`.
+`<channel URL>/<file name>`. To ship a version, deploy its appcasts and the files they list to that
+URL, together with its six `winc-server-<version>-<system>` files. Keep the servers of every
+released version there: an installed version downloads its own servers whenever it meets a new
+kind of host, and cannot connect to one without them. Appcasts are signed, so winc.si must serve
+them unchanged. The channel URL is defined once, in `channelBase` in `release/common/config.mjs`.
 
 The in-app release notes are not part of a channel. The app reads
 `https://winc.si/releases/notes/<language>.md` (`en.md`, `zh-cn.md`) when the user opens them;
