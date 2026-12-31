@@ -2,9 +2,8 @@ name: Sync upstream main
 
 # Keeps the `DEEIX-AI/Winc` branch as an exact mirror of DEEIX-AI/Winc:main, then merges that
 # mirror into this fork's main branch. main never merges DEEIX-AI/Winc directly. Merge commits
-# preserve the fork's own configuration and UI commits. When main advances, this workflow
-# dispatches Release Tag explicitly because pushes made with GITHUB_TOKEN do not trigger other
-# workflows.
+# preserve the fork's own configuration and UI commits. Pushes use the SYNC_TOKEN PAT so workflow
+# file changes are allowed, and the push itself triggers Release Tag on main.
 
 on:
   schedule:
@@ -13,7 +12,6 @@ on:
 
 permissions:
   contents: write
-  actions: write
   issues: write
 
 concurrency:
@@ -87,11 +85,3 @@ jobs:
           fi
           git push origin main
           echo "changed=true" >> "$GITHUB_OUTPUT"
-
-      - name: Start release for merged main
-        if: steps.merge.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh workflow run release-tag.yml --ref main
-          echo "Dispatched Release Tag for the synced main branch." >> "$GITHUB_STEP_SUMMARY"
