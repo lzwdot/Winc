@@ -30,6 +30,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+          token: ${{ secrets.SYNC_TOKEN }}
 
       - name: Mirror DEEIX-AI/Winc main to branch DEEIX-AI/Winc
         id: mirror
