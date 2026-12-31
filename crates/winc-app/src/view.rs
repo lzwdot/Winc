@@ -76,6 +76,7 @@ pub(crate) fn base(app: &App) -> [(Rect, Color); 3] {
     let (l, p) = (&app.layout, &*app.palette);
     let content = app.panes.card.unwrap_or(l.editor);
     [
+        // (l.sidebar, p.sidebar_bg),
         (l.sidebar_card, p.sidebar_bg),
         (l.top_bar, p.editor_bg),
         // 拆分后编辑区只是前台窗格的那一块：底色铺满整个卡片。
@@ -259,6 +260,7 @@ fn draw_contents(app: &mut App, frame: &mut Frame<'_>) {
         app.begin_scrollbars();
     }
 
+    // if layout.sidebar.right() > 0.0 && (!partial || frame.damaged(layout.sidebar)) {
     if layout.sidebar.right() > 0.0 && (!partial || frame.damaged(layout.sidebar_card)) {
         draw_sidebar(app, frame);
     }
@@ -298,6 +300,7 @@ fn draw_contents(app: &mut App, frame: &mut Frame<'_>) {
     if git_full {
         round_editor_corners(app, frame);
         if layout.sidebar.right() > 0.0 {
+            // round_island(app, frame, layout.sidebar);
             round_island_flush_left(app, frame, layout.sidebar_card);
         }
     }
@@ -305,6 +308,7 @@ fn draw_contents(app: &mut App, frame: &mut Frame<'_>) {
         git::panel::draw_git_panel(app, frame);
     }
     // 侧栏开关和窗口按钮画在终端之上：面板在右边、最大化且侧栏收起时伸到它们下面。
+    // if !partial || frame.damaged(layout.top_bar) || frame.damaged(layout.sidebar) {
     if !partial
         || frame.damaged(layout.top_bar)
         || frame.damaged(layout.sidebar_card)
@@ -474,6 +478,7 @@ fn draw_island_corners(app: &App, frame: &mut Frame<'_>, editor: bool, sidebar: 
     let l = &app.layout;
 
     if sidebar && l.sidebar.right() > 0.0 {
+        // round_island(app, frame, l.sidebar);
         round_island_flush_left(app, frame, l.sidebar_card);
     } else if sidebar {
         round_island_flush_left(app, frame, l.activity_bar);
@@ -701,6 +706,7 @@ fn draw_search_field(
 /// 侧栏中空列表说明的居中范围（逻辑像素）：顶栏以下的整个侧栏。
 fn sidebar_span(app: &App) -> Rect {
     let s = app.layout.sidebar;
+    // Rect::new(s.x, TOP_BAR_END, s.w, (s.bottom() - TOP_BAR_END).max(0.0))
     let top = app.layout.sidebar_header.y;
     Rect::new(s.x, top, s.w, (s.bottom() - top).max(0.0))
 }

@@ -28,6 +28,9 @@ impl App {
             return None;
         }
 
+        // if let Some(view) = self.sidebar_tab_at(x, y) {
+        //     return Some(Hover::ViewTab(view));
+        // }
         // 第二行的项目和分支，三个视图都一样。
         if self.hits.project.contains(x, y) {
             return Some(Hover::ProjectName);
@@ -540,6 +543,17 @@ impl App {
             return false;
         }
 
+        // 点击切换按钮：已在该页时也把焦点交给它（文件树或搜索输入框）。
+        // if let Some(view) = self.sidebar_tab_at(x, y) {
+        //     match view {
+        //         SidebarView::Files => self.show_files(),
+        //         SidebarView::Search => self.show_global_search(false, None),
+        //         SidebarView::Commit => self.show_commit(),
+        //         SidebarView::Plugin(id) => self.show_plugin_view(id),
+        //     }
+        //
+        //     return true;
+        // }
         if self.hits.project.contains(x, y) {
             self.open_project_menu();
             return true;

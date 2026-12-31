@@ -22,6 +22,7 @@ pub(in crate::view) use overflow::{
 };
 
 /// 视图切换里的图标比原大小略小（约占 13 逻辑像素，放在 22 逻辑像素的一段里四周留出 4.5）。
+// const VIEW_ICON: f32 = 0.93;
 const ACTIVITY_ICON: f32 = 1.25;
 const ACTIVITY_HOVER_INSET: (f32, f32) = (3.0, 2.0);
 
@@ -29,6 +30,86 @@ const ACTIVITY_HOVER_INSET: (f32, f32) = (3.0, 2.0);
 ///
 /// 其下的文本在该区域内逐渐淡出，而不是被直接截断。
 const COVER_FADE: f32 = 20.0;
+
+/*
+pub(super) fn draw_view_tabs(app: &App, frame: &mut Frame<'_>) {
+    let p = &*app.palette;
+    let clip = app.layout.sidebar;
+    let tabs = app.sidebar_tabs();
+    let (Some(first), Some(last)) = (tabs.clone().next(), tabs.clone().last()) else {
+        return;
+    };
+    let track = Rect::new(
+        first.0.x - 2.0,
+        first.0.y - 2.0,
+        last.0.right() - first.0.x + 4.0,
+        first.0.h + 4.0,
+    );
+    frame.rect_clipped(track, RADIUS_TAB, p.hover, clip);
+    let track_bg = over(p.sidebar_bg, p.hover);
+    let (raised, edge) = segment_colors(p, track_bg);
+
+    // 凸起的那一段：切换视图时从上一个视图的位置滑过来（`Sidebar::view_slide`），先绘制，
+    // 图标压在上面。
+    let at = |view: SidebarView| tabs.clone().find(|t| t.1 == view).map(|t| t.0);
+    if let Some(to) = at(app.panels.sidebar.view) {
+        let slot = match app
+            .panels
+            .sidebar
+            .view_slide
+            .and_then(|(from, clock)| Some((at(from)?, clock)))
+        {
+            Some((from, clock)) => Rect::new(clock.between(from.x, to.x), to.y, to.w, to.h),
+            None => to,
+        };
+        frame.rect_clipped(slot, RADIUS_ROW, edge, clip);
+        frame.rect_clipped(slot.inset(0.5, 0.5), RADIUS_ROW - 0.5, raised, clip);
+    }
+
+    for (rect, view) in tabs {
+        let on = app.panels.sidebar.view == view;
+        let hovered = app.pointer.hover == Hover::ViewTab(view);
+        // 图标外圈（改动小圆点的隔圈）用这一段的底色。
+        let base = if on {
+            raised
+        } else if hovered {
+            frame.rect_clipped(rect, RADIUS_ROW, p.hover, clip);
+            over(track_bg, p.hover)
+        } else {
+            track_bg
+        };
+        // 选中的一段靠凸起的底分辨，图标与其他段一样用淡一档的字色；悬停时才加深。若选中段
+        // 用正文色，选中的图标会明显重于相邻的几段。
+        let color = if hovered { p.text } else { p.text_muted };
+        // 模块的视图出现、消失途中（`App::view_tab_share`）这一段按比例变窄，图标跟着淡入淡出、
+        // 从小到大，只绘制在这一段里，不压到旁边。
+        let share = app.view_tab_share(view);
+        let (color, scale, clip) = if share < 1.0 {
+            let opacity = app.view_tab_opacity(view);
+            let color = color.alpha(color.a * opacity);
+            (color, VIEW_ICON * (0.6 + 0.4 * share), rect.intersect(clip))
+        } else {
+            (color, VIEW_ICON, clip)
+        };
+        match view {
+            SidebarView::Files => icons::files(frame, center(rect), scale, color, clip),
+            SidebarView::Search => icons::search(frame, center(rect), scale, color, clip),
+            SidebarView::Commit => icons::git(frame, center(rect), scale, color, clip),
+            SidebarView::Plugin(id) => {
+                app.draw_plugin_view_icon(frame, id, center(rect), color, clip)
+            }
+        }
+        let changed = match view {
+            SidebarView::Commit => share >= 1.0 && app.commit_count_text().is_some(),
+            SidebarView::Plugin(id) => app.plugin_view_badge(id),
+            _ => false,
+        };
+        if changed {
+            draw_change_dot(frame, p, rect, base, clip);
+        }
+    }
+}
+*/
 
 /// 绘制顶栏里侧栏开关右边的视图切换（文件、搜索、提交）。
 ///

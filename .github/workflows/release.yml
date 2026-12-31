@@ -171,6 +171,7 @@ jobs:
   server-assets:
     name: Stage remote servers
     needs: [prepare, remote-servers, windows-servers]
+    # if: needs.prepare.outputs.release-tag != '' || inputs.targets == '' || inputs.targets == 'all'
     if: false
     runs-on: ubuntu-24.04
     steps:
@@ -202,6 +203,9 @@ jobs:
   macos-arm64:
     name: macOS arm64
     needs: [prepare, remote-servers, windows-servers]
+    # if: >-
+    #   needs.prepare.outputs.release-tag != '' || inputs.targets == ''
+    #   || inputs.targets == 'all' || inputs.targets == 'macos'
     if: false
     uses: ./.github/workflows/release-macos.yml
     with:
@@ -217,6 +221,9 @@ jobs:
   macos-x64:
     name: macOS x64
     needs: [prepare, remote-servers, windows-servers]
+    # if: >-
+    #   needs.prepare.outputs.release-tag != '' || inputs.targets == ''
+    #   || inputs.targets == 'all' || inputs.targets == 'macos'
     if: false
     uses: ./.github/workflows/release-macos.yml
     with:
@@ -232,6 +239,9 @@ jobs:
   linux-x64:
     name: Linux x64
     needs: [prepare, remote-servers, windows-servers]
+    # if: >-
+    #   needs.prepare.outputs.release-tag != '' || inputs.targets == ''
+    #   || inputs.targets == 'all' || inputs.targets == 'linux'
     if: false
     uses: ./.github/workflows/release-linux.yml
     with:
@@ -243,6 +253,9 @@ jobs:
   linux-arm64:
     name: Linux arm64
     needs: [prepare, remote-servers, windows-servers]
+    # if: >-
+    #   needs.prepare.outputs.release-tag != '' || inputs.targets == ''
+    #   || inputs.targets == 'all' || inputs.targets == 'linux'
     if: false
     uses: ./.github/workflows/release-linux.yml
     with:
@@ -253,6 +266,7 @@ jobs:
 
   windows-x64:
     name: Windows x64
+    # needs: [prepare, remote-servers, windows-servers]
     needs: [prepare]
     if: >-
       needs.prepare.outputs.release-tag != '' || inputs.targets == ''
@@ -276,6 +290,9 @@ jobs:
   windows-arm64:
     name: Windows arm64
     needs: [prepare, remote-servers, windows-servers]
+    # if: >-
+    #   needs.prepare.outputs.release-tag != '' || inputs.targets == ''
+    #   || inputs.targets == 'all' || inputs.targets == 'windows'
     if: false
     permissions:
       actions: read
@@ -295,6 +312,7 @@ jobs:
 
   publish:
     name: Assemble draft release
+    # needs: [prepare, server-assets, macos-arm64, macos-x64, linux-x64, linux-arm64, windows-x64, windows-arm64]
     needs: [prepare, windows-x64]
     if: needs.prepare.outputs.release-tag != ''
     runs-on: ubuntu-24.04
@@ -329,8 +347,10 @@ jobs:
           SOURCE_SHA: ${{ needs.prepare.outputs.source-sha }}
           CHANNEL: ${{ needs.prepare.outputs.channel }}
         run: |
+          # args=(--tag "$RELEASE_TAG" --sha "$SOURCE_SHA" --dir release-assets)
           args=(--tag "$RELEASE_TAG" --sha "$SOURCE_SHA" --dir release-assets --publish)
           if [[ "$CHANNEL" == nightly ]]; then
+            # args+=(--publish --keep-nightly 14)
             args+=(--keep-nightly 14)
           fi
           node release/common/publish.mjs "${args[@]}"

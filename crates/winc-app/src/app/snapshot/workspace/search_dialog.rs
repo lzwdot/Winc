@@ -400,6 +400,7 @@ fn clicking_outside_floating_search_dialog_closes_it_but_keeps_docked_panel() {
     assert!(app.search_dialog.open);
 
     // 点击浮窗外部区域关闭浮窗并将焦点交还编辑区。
+    // let outside = (card.x - 20.0, app.layout.editor.y + 20.0);
     let outside = (card.right() + 20.0, app.layout.editor.y + 20.0);
     assert!(!card.contains(outside.0, outside.1));
     app.pointer.mouse = outside;

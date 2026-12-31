@@ -5,6 +5,9 @@ import { appendFileSync, createReadStream, readdirSync, writeFileSync } from "no
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
+// import { releaseAssets, releasePlatforms, requireFile } from "./collect-assets.mjs";
+// import { channelOf } from "./config.mjs";
+// import { serverAsset, serverSystems } from "./servers.mjs";
 import { releaseAssets, requireFile } from "./collect-assets.mjs";
 import { UPDATE_REPOSITORY, channelOf } from "./config.mjs";
 import { workspaceVersion } from "./version.mjs";
@@ -43,6 +46,11 @@ function formatChecksums(entries) {
 // Every platform's files and every remote server must be present, and nothing else.
 function releaseFiles({ version, tag, directory }) {
   if (tag !== `v${version}`) throw new Error(`Tag ${tag} does not match the VERSION file ${version}`);
+  // const files = [
+  //   ...releasePlatforms.flatMap((platform) =>
+  //     releaseAssets(platform, version).map((spec) => spec.name)),
+  //   ...serverSystems.map((system) => serverAsset(version, system)),
+  // ];
   const files = releaseAssets("windows-x64", version).map((spec) => spec.name);
   for (const name of files) requireFile(join(directory, name));
   const allowed = new Set([...files, CHECKSUMS_FILE]);
@@ -66,10 +74,25 @@ function existingDraft(releases, tag) {
   return matches[0];
 }
 
+// export function releaseNotes(version, { tag = `v${version}`, repository = "DEEIX-AI/Winc" } = {}) {
 export function releaseNotes(version, { tag = `v${version}`, repository = UPDATE_REPOSITORY } = {}) {
   const stem = `Winc-${version}`;
   const base = `https://github.com/${repository}/releases/download/${encodeURIComponent(tag)}`;
   const link = (label, file) => `[${label}](${base}/${encodeURIComponent(file)})`;
+  // const archX64 = releaseAssets("linux-x64", version).find((asset) => asset.directory === "arch");
+  // const archArm64 = releaseAssets("linux-arm64", version).find((asset) => asset.directory === "arch");
+  // const linuxX64 = [
+  //   link("AppImage", `${stem}-linux-x64.AppImage`),
+  //   link(".deb", `${stem}-linux-x64.deb`),
+  //   link(".rpm", `${stem}-linux-x64.rpm`),
+  //   ...(archX64 ? [link("Arch", archX64.name)] : []),
+  // ].join(" · ");
+  // const linuxArm64 = [
+  //   link("AppImage", `${stem}-linux-arm64.AppImage`),
+  //   link(".deb", `${stem}-linux-arm64.deb`),
+  //   link(".rpm", `${stem}-linux-arm64.rpm`),
+  //   ...(archArm64 ? [link("Arch", archArm64.name)] : []),
+  // ].join(" · ");
   const header = channelOf(version) === "stable"
     ? `<!-- Write English release notes above <details> and Simplified Chinese inside <details>. -->
 
@@ -107,6 +130,9 @@ async function main() {
   const directory = value("--dir");
   const version = workspaceVersion(process.cwd());
   const channel = channelOf(version);
+  // if ((publish || keepNightly > 0) && channel !== "nightly") {
+  //   throw new Error("--publish and --keep-nightly are allowed only for nightly releases");
+  // }
   if (keepNightly > 0 && channel !== "nightly") {
     throw new Error("--keep-nightly is allowed only for nightly releases");
   }
@@ -131,6 +157,7 @@ async function main() {
     if (!tagSha) throw new Error(`${tag} does not exist on GitHub`);
     if (tagSha !== sha) throw new Error(`${tag} moved since the build started (${sha} -> ${tagSha})`);
   } else if (untaggedMain) {
+    // if (publish) throw new Error("--publish requires a tag ref; main builds always assemble a draft release");
     if (tagSha) throw new Error(`${tag} is already tagged on GitHub (${tagSha}); raise VERSION before releasing`);
   } else {
     throw new Error(`refusing to publish ${tag} from ${ref || "(unknown ref)"}; expected refs/heads/main or refs/tags/${tag}`);
@@ -164,6 +191,7 @@ async function main() {
   gh(["release", "upload", tag, ...files.map((name) => join(directory, name)), "--repo", repository, "--clobber"]);
   if (publish) {
     release = JSON.parse(gh(["api", "--method", "PATCH", `repos/${repository}/releases/${release.id}`, "--input", "-"], JSON.stringify({
+      // draft: false, prerelease: true, make_latest: "false",
       draft: false, prerelease: version.includes("-"), make_latest: channel === "stable" ? "true" : "false",
     })));
   }

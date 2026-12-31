@@ -164,10 +164,20 @@ pub(crate) fn first_button_x(icon_width: f32, left_end: f32) -> f32 {
     }
 }
 
+// /// 分段控件在计算侧栏最小宽度时最多计入的视图数量，超出后保持固定下限。
+// const MAX_MIN_WIDTH_VIEWS: usize = 6;
+
 /// 本窗口侧栏的最小宽度，`left_end` 同 `first_button_x`，`views` 是视图切换的段数。
 ///
 /// 保证放下顶栏左端的窗口按钮（含 macOS 红绿灯）、侧栏开关和至少三段视图切换（见
 /// `view_tabs`）并留出余量，同时不低于 [`MIN_PANEL_WIDTH`]。
+// pub fn min_panel_width(left_end: f32, views: usize) -> f32 {
+//     let toggle = first_button_x(SIDEBAR_WIDTH, left_end) + BUTTON;
+//     let views = views.clamp(3, MAX_MIN_WIDTH_VIEWS) as f32;
+//     let track = views * SEGMENT_W + (views - 1.0) * SEGMENT_SPACING + 4.0;
+//     let needed = toggle + SEGMENT_GAP + track + 8.0 + ISLAND_GAP / 2.0 + 3.0;
+//     needed.ceil().max(MIN_PANEL_WIDTH)
+// }
 pub fn min_panel_width(left_end: f32, _views: usize) -> f32 {
     let toggle = first_button_x(SIDEBAR_WIDTH, left_end) + BUTTON + 8.0;
     toggle.max(MIN_PANEL_WIDTH).ceil()

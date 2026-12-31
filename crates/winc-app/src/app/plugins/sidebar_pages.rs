@@ -73,6 +73,7 @@ impl App {
                 (self.git.root.is_some() || commit > 0.0).then_some((SidebarView::Commit, commit)),
             )
             .chain(self.contributed_views().iter().map(|&v| (v, 1.0)));
+        // winc_layout::view_tabs(self.layout.sidebar_button, self.layout.sidebar, views)
         winc_layout::activity_items(
             self.layout.activity_bar,
             self.layout.sidebar_header.y,

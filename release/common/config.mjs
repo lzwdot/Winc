@@ -30,6 +30,7 @@ export const channelOf = (version) => {
 };
 export const channelBase = (version) => {
   const channel = channelOf(version);
+  // return `https://winc.si/releases${channel === "stable" ? "" : `/${channel}`}`;
   if (channel === "stable") return `https://github.com/${UPDATE_REPOSITORY}/releases/latest/download`;
   return `https://github.com/${UPDATE_REPOSITORY}/releases/download/v${version}`;
 };

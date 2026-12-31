@@ -161,6 +161,10 @@ impl Layout {
         // 取整：拖动分隔条时宽度来自鼠标位置，可能是小数。`visible_w` 已取整；若 `full_w` 不取整，
         // 两者的小数差会计入侧栏起点，拖动时整个侧栏随鼠标左右抖动。
         let min_w = min_panel_width(left_end, views);
+        // let full_w = panel_width
+        //     .max(min_w)
+        //     .min((width - 320.0).max(min_w))
+        //     .round();
         let panel_w = panel_width
             .max(min_w)
             .min((width - 320.0 - ACTIVITY_BAR_W).max(min_w))
@@ -173,12 +177,19 @@ impl Layout {
         let m = ISLAND_MARGIN;
         let sidebar_card = Rect::new(side_x, m, full_w - ISLAND_GAP / 2.0, (body_h - m).max(0.0));
         let activity_bar = Rect::new(0.0, m, ACTIVITY_BAR_W, (body_h - m).max(0.0));
+        // let sidebar = Rect::new(
+        //     side_x + m,
+        //     m,
+        //     full_w - m - ISLAND_GAP / 2.0,
+        //     (body_h - m).max(0.0),
+        // );
         let sidebar = Rect::new(
             sidebar_card.x + ACTIVITY_BAR_W,
             sidebar_card.y,
             (sidebar_card.w - ACTIVITY_BAR_W).max(0.0),
             sidebar_card.h,
         );
+        // let sidebar_header = Rect::new(sidebar.x, TOP_BAR_END, sidebar.w, SIDEBAR_HEADER);
         let sidebar_top = if left_end > 0.0 { TOP_BAR_END } else { m };
         let header_h = if left_end > 0.0 {
             SIDEBAR_HEADER
@@ -198,6 +209,7 @@ impl Layout {
         let splitter = Rect::new(visible_w - 3.0, 0.0, splitter_w, body_h);
 
         // 编辑区卡片从侧栏卡片右侧的间距之后开始；侧栏隐藏时与窗口左边缘相隔 `ISLAND_MARGIN`。
+        // let main_x = (visible_w + ISLAND_GAP / 2.0).max(m);
         let rail_right = ACTIVITY_BAR_W;
         let left_right = (visible_w - ISLAND_GAP / 2.0).max(rail_right);
         let main_x = left_right + ISLAND_GAP;
@@ -207,6 +219,14 @@ impl Layout {
         // 侧栏开关固定在红绿灯右侧，侧栏展开、收起和动画期间位置不变，连续点击时无需重新定位。
         // 侧栏收起时标签从开关右侧开始，与开关相隔 `TAB_GAP`，和标签之间的间距相同；
         // 侧栏展开时开关右边是视图切换图标（`view_tabs`）。
+        // let button_y = m + (TOP_BAR - BUTTON) / 2.0;
+        // let sidebar_button = Rect::new(
+        //     first_button_x(SIDEBAR_WIDTH, left_end),
+        //     button_y,
+        //     BUTTON,
+        //     BUTTON,
+        // );
+        // let tabs_x = (main_x + TAB_INSET).max(sidebar_button.right() + TAB_GAP);
         let sidebar_button = activity_toggle(activity_bar);
         let tabs_x =
             (main_x + TAB_INSET).max(first_button_x(SIDEBAR_WIDTH, left_end) + BUTTON + TAB_GAP);
