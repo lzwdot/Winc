@@ -140,6 +140,15 @@ jobs:
       # The build records all six remote servers' sizes and SHA-256 (WINC_REMOTE_SERVERS) and
       # bundles the matching-architecture Linux server for offline WSL support; other host servers
       # are downloaded on demand from the release assets.
+      # Remote servers are disabled for this fork.
+      # - name: Download remote servers
+      #   uses: actions/download-artifact@v8
+      #   with:
+      #     pattern: remote-servers*
+      #     merge-multiple: true
+      #     path: target/remote-server
+      # - name: Record remote servers
+      #   run: node release/common/servers.mjs manifest --dir target/remote-server
       - name: Compile
         run: |
           cargo build --release --locked --target "$TARGET" -p winc -p winc-pty
