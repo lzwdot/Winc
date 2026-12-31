@@ -173,12 +173,49 @@ pub fn min_panel_width(left_end: f32, _views: usize) -> f32 {
     toggle.max(MIN_PANEL_WIDTH).ceil()
 }
 
+/// 视图切换（分段控件）里一段的宽度（逻辑像素）：图标左右宽松，段与段之间隔
+/// [`SEGMENT_SPACING`]，外面的底槽每边再宽 2。
+pub const SEGMENT_W: f32 = 28.0;
+/// 视图切换里一段的高度（逻辑像素）：22 高的横条，图标上下各留 4。
+pub const SEGMENT_H: f32 = 22.0;
+/// 分段控件里相邻两段之间的缝：选中一段凸起时与旁边一段分开，不贴在一起。
+pub const SEGMENT_SPACING: f32 = 2.0;
+/// 视图切换和侧栏开关之间至少隔多远（侧栏最窄时）。
+pub const SEGMENT_GAP: f32 = 6.0;
+
+/// 返回顶栏里视图切换（「文件」「搜索」以及模块提供的视图）每一段的位置，顺序同 `views`：
+/// 分段控件靠侧栏 `sidebar` 的右端（离右边 8 像素，与第二行右端的按钮对齐），侧栏窄到挨着
+/// 侧栏开关 `toggle` 时停在开关右边 [`SEGMENT_GAP`] 处，与开关垂直居中对齐。
+///
+/// 每一段带一个显示比例（0–1），平时是 1：模块的视图出现、消失途中，对应的一段和前面的缝
+/// 按比例变窄，底槽跟着伸缩，整个控件仍靠右；超出侧栏的部分由调用方裁掉。
+pub fn view_tabs(
+    toggle: Rect,
+    sidebar: Rect,
+    views: impl Iterator<Item = (SidebarView, f32)> + Clone,
+) -> impl Iterator<Item = (Rect, SidebarView)> + Clone {
+    // 每段前面的缝；第一段前面没有。
+    let gap = |i: usize| if i == 0 { 0.0 } else { SEGMENT_SPACING };
+    let widths = views
+        .clone()
+        .enumerate()
+        .map(|(i, v)| (SEGMENT_W + gap(i)) * v.1);
+    let track_w = widths.sum::<f32>() + 4.0;
+    let left = (sidebar.right() - 8.0 - track_w).max(toggle.right() + SEGMENT_GAP) + 2.0;
+    let y = toggle.y + (toggle.h - SEGMENT_H) / 2.0;
+    let mut x = left;
+    views.enumerate().map(move |(i, (view, share))| {
+        x += gap(i) * share;
+        let rect = Rect::new(x, y, SEGMENT_W * share, SEGMENT_H);
+        x += rect.w;
+        (rect, view)
+    })
+}
+
 /// 活动栏的宽度（逻辑像素）：紧凑的图标栏，不占侧栏的宽度设置。
 pub const ACTIVITY_BAR_W: f32 = 40.0;
 /// 活动栏中一个视图按钮的高度（逻辑像素）。
 pub const ACTIVITY_ITEM_H: f32 = 40.0;
-/// 分段控件里相邻两段之间的缝：选中一段凸起时与旁边一段分开，不贴在一起。
-pub const SEGMENT_SPACING: f32 = 2.0;
 
 /// 返回活动栏 `bar` 里各视图按钮的位置，顺序同 `views`：按钮从 `top` 开始纵向排列，每个按钮
 /// 占满栏宽、高 [`ACTIVITY_ITEM_H`]。
