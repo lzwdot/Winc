@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use super::super::code::FileMark;
-use super::{ButtonImage, NodeKind, PageState, PluginPage};
+use super::{ButtonImage, NodeKind, PageState, PluginPage, Span, SpanStyle};
 
 /// 一个页面中各树形列表合计最多的项数。
 pub(crate) const MAX_TREE_ITEMS: usize = 10_000;
@@ -34,6 +34,8 @@ pub(crate) struct TreeItem {
     pub id: Arc<str>,
     /// 名称。
     pub text: Box<str>,
+    /// 名称的各段样式，最后一段在名称的结尾结束。名称没有分段时为空。
+    pub spans: Box<[Span]>,
     /// 名称之后的淡色说明，没有时为空串。
     pub detail: Box<str>,
     /// 名称之前的图标。
@@ -56,6 +58,18 @@ pub(crate) struct TreeItem {
     pub expanded: Option<bool>,
 }
 
+impl TreeItem {
+    /// 依次返回名称的各段文字和样式，名称没有分段时为空。
+    pub(crate) fn runs(&self) -> impl Iterator<Item = (&str, &SpanStyle)> {
+        let mut start = 0;
+        self.spans.iter().map(move |span| {
+            let text = &self.text[start..span.end];
+            start = span.end;
+            (text, &span.style)
+        })
+    }
+}
+
 /// 插件给出的树形列表。
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) struct ItemTree {
@@ -65,6 +79,8 @@ pub(crate) struct ItemTree {
     pub icons: Arc<[ButtonImage]>,
     /// 插件给出的选中项的标识，内层为 `None` 时不选中任何项。没有给出时为 `None`。
     pub selected: Option<Option<Arc<str>>>,
+    /// 放不下的行是否横向滚动。为假时缩进有上限，放不下的文字截短或淡出。
+    pub scroll_x: bool,
 }
 
 impl ItemTree {
@@ -103,6 +119,7 @@ impl ItemTree {
                 size_of::<TreeItem>()
                     + shared(&item.id)
                     + item.text.len()
+                    + size_of_val(&*item.spans)
                     + item.detail.len()
                     + icon
                     + item.tip.as_deref().map_or(0, shared)
@@ -143,6 +160,9 @@ pub(crate) struct TreeState {
     pub revision: u64,
     /// 上次绘制时列表所在滚动区域的高度（逻辑像素）。
     pub view_h: f32,
+    /// 横向滚动时最宽一行的内容宽度，和测量时的界面字号（逻辑像素）。只计入绘制过的行，各行或
+    /// 展开状态变化后重新计算。
+    pub widest: (f32, f32),
 }
 
 impl TreeState {
@@ -207,6 +227,7 @@ impl TreeState {
         self.folds
             .insert(Arc::clone(&item.id), Fold { given, open });
         self.revision = super::tree::next_revision();
+        self.widest = Default::default();
         open
     }
 
@@ -225,6 +246,9 @@ impl TreeState {
         let same = (self.items.as_ref()).is_some_and(|old| Arc::ptr_eq(old, &tree.items));
         if same && tree.selected == self.given {
             return false;
+        }
+        if !same {
+            self.widest = Default::default();
         }
         self.items = Some(Arc::clone(&tree.items));
         self.sync_folds(tree);
