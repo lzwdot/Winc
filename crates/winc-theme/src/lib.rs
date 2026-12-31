@@ -895,7 +895,7 @@ pub const TOP_BAR_END: f32 = ISLAND_MARGIN + TOP_BAR;
 /// 状态栏高度。
 pub const STATUS_HEIGHT: f32 = 26.0;
 /// 侧栏第二行（项目、分支和当前视图的工具）的高度。
-pub const SIDEBAR_HEADER: f32 = 40.0;
+pub const SIDEBAR_HEADER: f32 = 32.0;
 /// 侧栏里上下相邻两块（第二行的按钮、输入框、「提交」按钮）之间看得见的间距，各个视图统一。
 pub const SIDEBAR_GAP: f32 = 8.0;
 /// 第二行下面第一块的纵向偏移（相对第二行下沿）：第二行里的按钮都是 `BUTTON_SMALL` 高、上下

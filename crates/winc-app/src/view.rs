@@ -68,10 +68,10 @@ use workspace::top_bar::{draw_top_bar, draw_window_controls};
 /// 新的结果还没有到达时，上一次的结果（搜索对话框的各处匹配、重新读取的日志）的不透明度。
 const STALE_ALPHA: f32 = 0.45;
 
-/// 返回本帧的底色矩形：侧栏、顶栏、编辑区的底色，由 [`draw`] 最先绘制。
+/// 返回本帧的底色矩形：侧栏卡片、顶栏、编辑区的底色，由 [`draw`] 最先绘制。
 ///
 /// `App::declare_base` 事先向渲染器声明，使其随窗口背景色一趟绘制（见 [`Frame::base`]）。
-/// 侧栏收起时其矩形位于窗口之外。
+/// 侧栏收起时其卡片矩形位于窗口之外。
 pub(crate) fn base(app: &App) -> [(Rect, Color); 3] {
     let (l, p) = (&app.layout, &*app.palette);
     let content = app.panes.card.unwrap_or(l.editor);
@@ -501,6 +501,7 @@ fn round_island(app: &App, frame: &mut Frame<'_>, rect: Rect) {
     frame.round_surface_corners(rect, app.island_corners(rect), app.palette.frame_bg);
 }
 
+/// 修整贴着窗口左边缘的卡片 `rect`：左边两个角保持直角，右边两个角照常修圆。
 fn round_island_flush_left(app: &App, frame: &mut Frame<'_>, rect: Rect) {
     let mut corners = app.island_corners(rect);
     corners[0] = 0.0;
