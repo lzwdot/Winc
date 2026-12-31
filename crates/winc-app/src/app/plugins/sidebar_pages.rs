@@ -1,4 +1,4 @@
-//! 插件的侧栏页面：排在活动栏中 Winc 自带的视图之后，内容与交互同标签中的页面。
+//! 插件的侧栏页面：排在侧栏视图切换中 Winc 自带的视图之后，内容与交互同标签中的页面。
 //!
 //! 每个窗口每个侧栏页面一份，第一次显示时登记并启动插件进程，切换到别的视图时保留，窗口关闭时
 //! 告诉插件页面已关闭。插件不再提供页面时去掉它，正在显示时侧栏回到文件树。
@@ -63,7 +63,7 @@ impl App {
             + self.contributed_views().len()
     }
 
-    /// 按显示比例排布活动栏中的视图按钮，提交视图淡出时仍参与排版。
+    /// 按显示比例排布侧栏视图，提交视图淡出时仍参与排版。
     pub(crate) fn sidebar_tabs(&self) -> impl Iterator<Item = (Rect, SidebarView)> + Clone + '_ {
         let commit = self.view_tab_share(SidebarView::Commit);
         let views = winc_layout::BASE_VIEWS
@@ -91,20 +91,20 @@ impl App {
         Some((plugin, page))
     }
 
-    /// 活动栏中序号为 `id` 的插件页面的悬停提示：页面标题和提示点的说明。
+    /// 视图切换中序号为 `id` 的插件页面的悬停提示：页面标题和提示点的说明。
     pub(crate) fn plugin_view_title(&self, id: u32) -> String {
         self.plugin_view_page(id)
             .map(|(plugin, page)| self.badge_title(plugin, &page.id, &page.title))
             .unwrap_or_default()
     }
 
-    /// 活动栏中序号为 `id` 的插件页面的图标上是否有提示点。
+    /// 视图切换中序号为 `id` 的插件页面的图标上是否有提示点。
     pub(crate) fn plugin_view_badge(&self, id: u32) -> bool {
         self.plugin_view_page(id)
             .is_some_and(|(plugin, page)| self.code_badge(plugin, &page.id))
     }
 
-    /// 在活动栏中以 `center` 为中心、颜色 `color` 绘制序号为 `id` 的插件页面的图标，裁剪到
+    /// 在视图切换中以 `center` 为中心、颜色 `color` 绘制序号为 `id` 的插件页面的图标，裁剪到
     /// `clip`。没有图标或图标无法读取时绘制内置的层叠图标。
     pub(crate) fn draw_plugin_view_icon(
         &self,

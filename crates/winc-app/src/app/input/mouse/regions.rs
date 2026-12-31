@@ -6,8 +6,8 @@ use crate::app::editor::definition::PlacesKind;
 use winc_layout::PanelButton;
 
 impl App {
-    /// 返回左侧活动栏的视图按钮、搜索面板、大纲（含编辑区右侧的大纲）、调试面板和问题面板中
-    /// 的悬停目标。不在这些位置时返回 `None`。
+    /// 返回侧栏顶部切换按钮、搜索面板、大纲（含编辑区右侧的大纲）、调试面板和问题面板中的
+    /// 悬停目标。不在这些位置时返回 `None`。
     pub(super) fn panel_hover_at(&self, x: f32, y: f32) -> Option<Hover> {
         let sidebar = self.layout.sidebar;
         if let Some(view) = self.sidebar_tab_at(x, y) {
@@ -508,11 +508,11 @@ impl App {
         self.request_redraw();
     }
 
-    /// 是否已处理对左侧活动栏视图按钮、搜索面板、大纲（含编辑区右侧的大纲）、调试面板或问题
+    /// 是否已处理对侧栏顶部切换按钮、搜索面板、大纲（含编辑区右侧的大纲）、调试面板或问题
     /// 面板的点击。
     pub(super) fn click_panel(&mut self, x: f32, y: f32) -> bool {
         let sidebar = self.layout.sidebar;
-        // 点击活动栏视图按钮：已在该页时也把焦点交给它（文件树或搜索输入框）。
+        // 点击切换按钮：已在该页时也把焦点交给它（文件树或搜索输入框）。
         if let Some(view) = self.sidebar_tab_at(x, y) {
             match view {
                 SidebarView::Files => self.show_files(),

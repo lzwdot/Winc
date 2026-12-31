@@ -596,7 +596,8 @@ Section "Winc" SEC_MAIN
   AllowSkipFiles on
   !insertmacro InstallRetrying "OpenConsole.exe"
   !insertmacro InstallRetrying "conpty.dll"
-  ; Earlier versions installed winc-watch and remote servers here; remove them.
+  ; Earlier versions installed winc-watch and all six remote servers here; remove them before
+  ; installing only the matching-architecture Linux server for offline WSL support.
   Delete "$INSTDIR\winc-watch"
   Delete "$INSTDIR\winc-server-Linux-x86_64"
   Delete "$INSTDIR\winc-server-Linux-aarch64"

@@ -53,7 +53,7 @@ pub struct Layout {
     /// 侧栏内容区：卡片中活动栏右侧的部分。宽度不随展开比例变化，未完全展开时左侧伸到窗口外，
     /// 隐藏时整个位于窗口外（`right()` 不大于 0）。
     pub sidebar: Rect,
-    /// 侧栏标题行：左边项目和分支，右端当前视图的工具。
+    /// 侧栏第二行：左边项目和分支，右端当前视图的工具。
     pub sidebar_header: Rect,
     /// 侧栏中的文件树区域，位于项目名所在行之下；文件视图里不含顶部的已打开编辑器和底部的大纲。
     pub tree: Rect,
@@ -65,7 +65,7 @@ pub struct Layout {
     pub tree_filter: Rect,
     /// 侧栏和编辑区之间可拖动的分隔条。
     pub splitter: Rect,
-    /// 侧栏开关按钮：固定在活动栏底部，侧栏展开、收起时都不动。
+    /// 侧栏开关按钮：固定在红绿灯右侧，侧栏展开、收起时都不动。
     pub sidebar_button: Rect,
     /// 编辑区卡片顶部的顶栏。
     pub top_bar: Rect,
@@ -142,7 +142,7 @@ impl Layout {
     /// - `gutter_width`：行号栏的宽度。
     /// - `status_height`：窗口底部留给状态栏的高度。
     /// - `left_end`：顶栏左端的窗口按钮（红绿灯或应用绘制的窗口按钮）的右端，左端没有按钮时
-    ///   为 0，以及侧栏视图数量（保留接口兼容）。
+    ///   为 0，以及侧栏视图切换的段数。
     #[allow(clippy::too_many_arguments)]
     pub fn compute(
         width: f32,
@@ -168,8 +168,8 @@ impl Layout {
         let full_w = panel_w + ACTIVITY_BAR_W;
         let visible_w = (full_w * shown.clamp(0.0, 1.0)).round();
         let side_x = visible_w - full_w;
-        // 侧栏占据的一列宽 `full_w`：贴着窗口左边缘，上方留出 `ISLAND_MARGIN`，右侧留出卡片
-        // 间距的一半；活动栏固定在卡片最左侧，侧栏内容在它右边。
+        // 侧栏占据的一列宽 `full_w`：左侧和上方留出 `ISLAND_MARGIN`，右侧留出卡片间距的一半，
+        // 其余是侧栏卡片。
         let m = ISLAND_MARGIN;
         let sidebar_card = Rect::new(side_x, m, full_w - ISLAND_GAP / 2.0, (body_h - m).max(0.0));
         let activity_bar = Rect::new(0.0, m, ACTIVITY_BAR_W, (body_h - m).max(0.0));
@@ -197,15 +197,16 @@ impl Layout {
         let splitter_w = if shown >= 1.0 { 6.0 } else { 0.0 };
         let splitter = Rect::new(visible_w - 3.0, 0.0, splitter_w, body_h);
 
-        // 编辑区卡片从活动栏或侧栏卡片的右侧间距之后开始；侧栏收起时活动栏仍占左侧一条。
+        // 编辑区卡片从侧栏卡片右侧的间距之后开始；侧栏隐藏时与窗口左边缘相隔 `ISLAND_MARGIN`。
         let rail_right = ACTIVITY_BAR_W;
         let left_right = (visible_w - ISLAND_GAP / 2.0).max(rail_right);
         let main_x = left_right + ISLAND_GAP;
         let main_w = (width - m - main_x).max(0.0);
         let top_bar = Rect::new(main_x, m, main_w, TOP_BAR);
 
-        // 侧栏开关固定在活动栏底部，侧栏展开、收起和动画期间位置不变，连续点击时无需重新定位。
-        // 顶栏左端有窗口按钮时，标签从按钮右侧留出间隔开始。
+        // 侧栏开关固定在红绿灯右侧，侧栏展开、收起和动画期间位置不变，连续点击时无需重新定位。
+        // 侧栏收起时标签从开关右侧开始，与开关相隔 `TAB_GAP`，和标签之间的间距相同；
+        // 侧栏展开时开关右边是视图切换图标（`view_tabs`）。
         let sidebar_button = activity_toggle(activity_bar);
         let tabs_x =
             (main_x + TAB_INSET).max(first_button_x(SIDEBAR_WIDTH, left_end) + BUTTON + TAB_GAP);

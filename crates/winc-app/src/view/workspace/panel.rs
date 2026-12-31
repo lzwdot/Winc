@@ -1,4 +1,4 @@
-//! 左侧活动栏的视图切换按钮，以及全局搜索面板的绘制。
+//! 侧栏顶部的「文件」「搜索」视图切换按钮，以及全局搜索面板的绘制。
 
 use std::f32::consts::FRAC_PI_2;
 
@@ -21,7 +21,7 @@ pub(in crate::view) use overflow::{
     draw_result_overflow, draw_result_overflow_closing, result_overflow,
 };
 
-/// 活动栏里的图标相对原大小的缩放倍数，以及按钮悬停底色的左右、上下内缩（逻辑像素）。
+/// 视图切换里的图标比原大小略小（约占 13 逻辑像素，放在 22 逻辑像素的一段里四周留出 4.5）。
 const ACTIVITY_ICON: f32 = 1.25;
 const ACTIVITY_HOVER_INSET: (f32, f32) = (3.0, 2.0);
 
@@ -30,11 +30,12 @@ const ACTIVITY_HOVER_INSET: (f32, f32) = (3.0, 2.0);
 /// 其下的文本在该区域内逐渐淡出，而不是被直接截断。
 const COVER_FADE: f32 = 20.0;
 
-/// 绘制左侧活动栏（文件、搜索、提交及插件提供的视图）。
+/// 绘制顶栏里侧栏开关右边的视图切换（文件、搜索、提交）。
 ///
-/// 图标纵向排列，侧栏收起时也保持可见；当前视图项铺凸起的圆角底色并用正文色图标，切换视图时
-/// 底色从上一项滑到新项。悬停的按钮铺浅色底，提示写名字和快捷键；有未提交改动或插件通知时
-/// 图标右上角显示一个小圆点。
+/// 各段放在一条浅灰的底槽里，当前视图那一段凸起来：浅色配色里是白底、一圈细边，深色配色里比
+/// 底槽亮一档；图标都是线条风格、同一个颜色，选中靠凸起的底分辨。悬停的那一段铺浅色，提示写
+/// 名字和快捷键。有未提交的改动时「提交」那一段右上角是一个强调色的小圆点。
+/// 侧栏收起、动画途中超出侧栏的部分不绘制。
 pub(in crate::view) fn draw_activity_bar(app: &App, frame: &mut Frame<'_>) {
     let p = &*app.palette;
     let bar = app.layout.activity_bar;
@@ -51,7 +52,7 @@ pub(in crate::view) fn draw_activity_bar(app: &App, frame: &mut Frame<'_>) {
     let open = app.sidebar_open();
     let at = |view: SidebarView| tabs.clone().find(|t| t.1 == view).map(|t| t.0);
 
-    // 当前视图的底色块：切换视图时从上一项的位置滑过来（`Sidebar::view_slide`），先绘制，
+    // 凸起的那一段：切换视图时从上一个视图的位置滑过来（`Sidebar::view_slide`），先绘制，
     // 图标压在上面。
     let (raised, edge) = segment_colors(p, bg);
     if open && let Some(to) = at(app.panels.sidebar.view) {
@@ -80,7 +81,7 @@ pub(in crate::view) fn draw_activity_bar(app: &App, frame: &mut Frame<'_>) {
     for (rect, view) in tabs {
         let active = open && app.panels.sidebar.view == view;
         let hovered = app.pointer.hover == Hover::ViewTab(view);
-        // 图标外圈（改动小圆点的隔圈）用这一项的底色。
+        // 图标外圈（改动小圆点的隔圈）用这一段的底色。
         let base = if active {
             raised
         } else if hovered {
@@ -98,14 +99,15 @@ pub(in crate::view) fn draw_activity_bar(app: &App, frame: &mut Frame<'_>) {
         } else {
             bg
         };
-        // 选中的一项用正文色并垫着凸起底色，其余用淡一档的字色，悬停时加深。
+        // 选中的一段靠凸起的底分辨，图标与其他段一样用淡一档的字色；悬停时才加深。若选中段
+        // 用正文色，选中的图标会明显重于相邻的几段。
         let color = if active || hovered {
             p.text
         } else {
             p.text_muted
         };
-        // 模块的视图出现、消失途中（`App::view_tab_share`）这一项按比例变矮，图标跟着淡入淡出、
-        // 从小到大，只绘制在这一项里，不压到相邻项。
+        // 模块的视图出现、消失途中（`App::view_tab_share`）这一段按比例变窄，图标跟着淡入淡出、
+        // 从小到大，只绘制在这一段里，不压到旁边。
         let share = app.view_tab_share(view);
         let (color, scale, clip) = if share < 1.0 {
             let opacity = app.view_tab_opacity(view);
@@ -164,11 +166,12 @@ const SEGMENT_LIGHT: f32 = 0.7;
 ///
 /// 具体几个改动写在悬停提示和列表的组标题里。
 ///
-/// 圆点放在图标（中心 ±7 逻辑像素）与按钮边之间：压在图标上会遮住 Git 图标右上的提交标记。
+/// 圆点放在图标（中心 ±7 逻辑像素）与按钮边（±14 逻辑像素）之间：压在图标上会遮住 Git 图标
+/// 右上的提交标记。
 fn draw_change_dot(frame: &mut Frame<'_>, p: &Palette, button: Rect, ring: Color, clip: Rect) {
     let (cx, cy) = center(button);
     let r = 2.5;
-    // 圆点放在图标右上、活动栏按钮里面，不伸出栏外。
+    // 段是横着的长方形：圆点放在图标右上、段里面，不伸到底槽外。
     let (x, y) = (cx + 11.5, cy - 6.5);
     let dot = Rect::new(x - r, y - r, 2.0 * r, 2.0 * r);
     frame.rect_clipped(dot.inset(-1.5, -1.5), r + 1.5, ring, clip);

@@ -1,4 +1,4 @@
-//! 侧栏绘制：标题行的项目和分支、文件树工具栏和「⋯」菜单、文件树、新建条目的输入行。
+//! 侧栏绘制：第二行的项目和分支、文件树工具栏和「⋯」菜单、文件树、新建条目的输入行。
 //!
 //! 纵向和横向滚动、固定在顶部的目录，以及放不下的名称在编辑区上方的延续绘制都在这里处理；
 //! 每一行的矩形和点击命中由 `app::tree` 在绘制时记录。
@@ -35,9 +35,11 @@ use winc_layout::{
 };
 use winc_theme::SCROLLBAR_HIT;
 
-/// 绘制侧栏（左侧活动栏由 [`panel::draw_activity_bar`] 单独绘制）：
+/// 绘制侧栏：
 ///
-/// - 标题行：左边是项目和分支的上下文栏（[`draw_context_bar`]，三个视图都一样），
+/// - 顶栏（窗口按钮和侧栏开关右边）：视图切换图标（文件、搜索、提交），见
+///   [`panel::draw_view_tabs`]；
+/// - 第二行：左边是项目和分支的上下文栏（[`draw_context_bar`]，三个视图都一样），
 ///   右端是当前视图的工具按钮；
 /// - 下面是当前视图：文件树（底部是可以展开的大纲和插件的收缩栏，见 [`outline::draw_outline`]、
 ///   [`outline::draw_sections`]）、全局搜索
@@ -97,7 +99,7 @@ fn draw_commit_view(app: &mut App, frame: &mut Frame<'_>) {
     }
 }
 
-/// 绘制文件视图的标题行：左边是上下文栏（项目、当前分支），右端是文件树工具栏。
+/// 绘制文件视图的第二行：左边是上下文栏（项目、当前分支），右端是文件树工具栏。
 fn draw_project_header(app: &mut App, frame: &mut Frame<'_>) {
     let header = app.layout.sidebar_header;
     let bar = ContextBar::new(app, frame);
@@ -149,7 +151,7 @@ pub(in crate::view) const BADGE_CENTER: f32 = 16.0;
 /// 项目名与其后未保存的标注之间的间隔（逻辑像素）。
 const UNSAVED_GAP: f32 = 6.0;
 
-/// 侧栏标题行左边的上下文栏：现在在哪个项目。
+/// 侧栏第二行左边的上下文栏：现在在哪个项目。
 ///
 /// 项目按钮三个视图（文件、搜索、提交）都一样，切换视图时不动：首字母徽章、项目名和下拉箭头，
 /// 点击弹项目菜单（最近的目录、打开目录、关闭目录）。
@@ -219,7 +221,7 @@ impl ContextBar {
     }
 }
 
-/// 在标题行左边绘制上下文栏（[`ContextBar`]），右边不超过 `right`；记下项目按钮的位置
+/// 在第二行左边绘制上下文栏（[`ContextBar`]），右边不超过 `right`；记下项目按钮的位置
 /// （`project_hit`）。
 pub(super) fn draw_context_bar(app: &mut App, frame: &mut Frame<'_>, bar: &ContextBar, right: f32) {
     let p = &*app.palette;

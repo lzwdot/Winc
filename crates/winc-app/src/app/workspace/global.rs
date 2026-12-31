@@ -393,7 +393,7 @@ impl GlobalSearch {
 }
 
 impl App {
-    /// 返回侧栏中标题行以下的区域，搜索面板绘制在这里。
+    /// 返回侧栏中顶栏以下的区域，搜索面板绘制在这里。
     pub(crate) fn panel_rect(&self) -> Rect {
         let s = self.layout.sidebar;
         let top = self.layout.sidebar_header.y;

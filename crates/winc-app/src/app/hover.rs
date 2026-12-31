@@ -120,7 +120,7 @@ pub enum Hover {
     TreeTool(TreeTool),
     /// 文件树工具栏收起后的「⋯」按钮。
     TreeMore,
-    /// 左侧活动栏中的视图切换按钮。
+    /// 侧栏顶部的「文件」「搜索」切换按钮。
     ViewTab(SidebarView),
     /// 搜索面板中的按钮。
     Panel(PanelButton),
