@@ -71,7 +71,7 @@ const STALE_ALPHA: f32 = 0.45;
 /// 返回本帧的底色矩形：侧栏、顶栏、编辑区的底色，由 [`draw`] 最先绘制。
 ///
 /// `App::declare_base` 事先向渲染器声明，使其随窗口背景色一趟绘制（见 [`Frame::base`]）。
-/// 侧栏收起时其卡片矩形位于窗口之外，活动栏由 [`workspace::panel::draw_activity_bar`] 绘制。
+/// 侧栏收起时其矩形位于窗口之外。
 pub(crate) fn base(app: &App) -> [(Rect, Color); 3] {
     let (l, p) = (&app.layout, &*app.palette);
     let content = app.panes.card.unwrap_or(l.editor);
@@ -262,7 +262,6 @@ fn draw_contents(app: &mut App, frame: &mut Frame<'_>) {
     if layout.sidebar.right() > 0.0 && (!partial || frame.damaged(layout.sidebar_card)) {
         draw_sidebar(app, frame);
     }
-    // 活动栏始终绘制，并盖在展开、收起途中滑到它下面的侧栏内容上。
     if !partial
         || frame.damaged(layout.activity_bar)
         || (layout.sidebar.right() > 0.0 && frame.damaged(layout.sidebar_card))
@@ -477,7 +476,6 @@ fn draw_island_corners(app: &App, frame: &mut Frame<'_>, editor: bool, sidebar: 
     if sidebar && l.sidebar.right() > 0.0 {
         round_island_flush_left(app, frame, l.sidebar_card);
     } else if sidebar {
-        // 侧栏收起时活动栏独自成一张卡片，左边贴窗口、右边修圆。
         round_island_flush_left(app, frame, l.activity_bar);
     }
     if editor {
@@ -503,7 +501,6 @@ fn round_island(app: &App, frame: &mut Frame<'_>, rect: Rect) {
     frame.round_surface_corners(rect, app.island_corners(rect), app.palette.frame_bg);
 }
 
-/// 修整贴着窗口左边缘的卡片：左边两个角保持直角，右边两个角照常修圆。
 fn round_island_flush_left(app: &App, frame: &mut Frame<'_>, rect: Rect) {
     let mut corners = app.island_corners(rect);
     corners[0] = 0.0;
@@ -701,7 +698,7 @@ fn draw_search_field(
     }
 }
 
-/// 侧栏中空列表说明的居中范围（逻辑像素）：标题行以下的整个侧栏。
+/// 侧栏中空列表说明的居中范围（逻辑像素）：顶栏以下的整个侧栏。
 fn sidebar_span(app: &App) -> Rect {
     let s = app.layout.sidebar;
     let top = app.layout.sidebar_header.y;

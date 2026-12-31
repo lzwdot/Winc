@@ -40,7 +40,7 @@ function formatChecksums(entries) {
   return lines.map(({ line }) => `${line}\n`).join("");
 }
 
-// Only the Windows x64 desktop client's files must be present, and nothing else.
+// Every platform's files and every remote server must be present, and nothing else.
 function releaseFiles({ version, tag, directory }) {
   if (tag !== `v${version}`) throw new Error(`Tag ${tag} does not match the VERSION file ${version}`);
   const files = releaseAssets("windows-x64", version).map((spec) => spec.name);

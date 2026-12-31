@@ -45,7 +45,7 @@ pub struct Layout {
     pub window: Rect,
     /// 左侧活动栏：视图切换图标纵向排列，侧栏收起时也固定在窗口左侧。
     pub activity_bar: Rect,
-    /// 侧栏卡片（含活动栏所在的左侧一条），从窗口顶部的留白之下到状态栏。
+    /// 侧栏卡片，从窗口顶部的留白之下到状态栏。
     ///
     /// 宽度不随展开比例变化：未完全展开时左侧伸到窗口外，
     /// 隐藏时整个位于窗口外（`right()` 不大于 0）。
@@ -160,9 +160,6 @@ impl Layout {
 
         // 取整：拖动分隔条时宽度来自鼠标位置，可能是小数。`visible_w` 已取整；若 `full_w` 不取整，
         // 两者的小数差会计入侧栏起点，拖动时整个侧栏随鼠标左右抖动。
-        //
-        // 与 VS Code 相同：左侧活动栏是固定宽度的独立一列，不计入侧栏的宽度设置；`full_w` 是
-        // 活动栏连同侧栏（到编辑区间距中心）的总宽度，`panel_width` 只决定侧栏本身有多宽。
         let min_w = min_panel_width(left_end, views);
         let panel_w = panel_width
             .max(min_w)
@@ -171,9 +168,8 @@ impl Layout {
         let full_w = panel_w + ACTIVITY_BAR_W;
         let visible_w = (full_w * shown.clamp(0.0, 1.0)).round();
         let side_x = visible_w - full_w;
-        // 侧栏占据的一列宽 `full_w`：贴着窗口左边缘，上方留出 `ISLAND_MARGIN`，右侧留出卡片间距
-        // 的一半，其余是侧栏卡片。活动栏固定在卡片最左侧，侧栏内容在它右边，两者一起随侧栏
-        // 展开、收起滑入、滑出；侧栏收起时活动栏仍留在窗口左侧。
+        // 侧栏占据的一列宽 `full_w`：左侧和上方留出 `ISLAND_MARGIN`，右侧留出卡片间距的一半，
+        // 其余是侧栏卡片。
         let m = ISLAND_MARGIN;
         let sidebar_card = Rect::new(side_x, m, full_w - ISLAND_GAP / 2.0, (body_h - m).max(0.0));
         let activity_bar = Rect::new(0.0, m, ACTIVITY_BAR_W, (body_h - m).max(0.0));
@@ -183,8 +179,6 @@ impl Layout {
             (sidebar_card.w - ACTIVITY_BAR_W).max(0.0),
             sidebar_card.h,
         );
-        // 左端有窗口按钮（macOS 红绿灯、Linux 左端按钮）时，标题行让给它们；否则侧栏标题行直接
-        // 顶到卡片上沿，不再留出空的顶部标题行。
         let sidebar_top = if left_end > 0.0 { TOP_BAR_END } else { m };
         let sidebar_header = Rect::new(sidebar.x, sidebar_top, sidebar.w, SIDEBAR_HEADER);
         let tree = Rect::new(
@@ -198,15 +192,16 @@ impl Layout {
         let splitter_w = if shown >= 1.0 { 6.0 } else { 0.0 };
         let splitter = Rect::new(visible_w - 3.0, 0.0, splitter_w, body_h);
 
-        // 编辑区卡片从活动栏或侧栏卡片的右侧间距之后开始；侧栏收起时活动栏仍占左侧一条。
+        // 编辑区卡片从侧栏卡片右侧的间距之后开始；侧栏隐藏时与窗口左边缘相隔 `ISLAND_MARGIN`。
         let rail_right = ACTIVITY_BAR_W;
         let left_right = (visible_w - ISLAND_GAP / 2.0).max(rail_right);
         let main_x = left_right + ISLAND_GAP;
         let main_w = (width - m - main_x).max(0.0);
         let top_bar = Rect::new(main_x, m, main_w, TOP_BAR);
 
-        // 侧栏开关固定在活动栏底部，侧栏展开、收起和动画期间位置不变，连续点击时无需重新定位。
-        // 顶栏左端有窗口按钮时，标签仍从按钮右侧留出间隔开始。
+        // 侧栏开关固定在红绿灯右侧，侧栏展开、收起和动画期间位置不变，连续点击时无需重新定位。
+        // 侧栏收起时标签从开关右侧开始，与开关相隔 `TAB_GAP`，和标签之间的间距相同；
+        // 侧栏展开时开关右边是视图切换图标（`view_tabs`）。
         let sidebar_button = activity_toggle(activity_bar);
         let tabs_x =
             (main_x + TAB_INSET).max(first_button_x(SIDEBAR_WIDTH, left_end) + BUTTON + TAB_GAP);

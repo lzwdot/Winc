@@ -171,17 +171,21 @@ pub const ACTIVITY_ITEM_H: f32 = 40.0;
 /// 分段控件里相邻两段之间的缝：选中一段凸起时与旁边一段分开，不贴在一起。
 pub const SEGMENT_SPACING: f32 = 2.0;
 
-/// 本窗口侧栏本身的最小宽度，`left_end` 同 `first_button_x`；`_views` 保留接口兼容。
+/// 本窗口侧栏的最小宽度，`left_end` 同 `first_button_x`，`views` 是视图切换的段数。
+///
+/// 保证放下顶栏左端的窗口按钮（含 macOS 红绿灯）、侧栏开关和至少三段视图切换（见
+/// [`view_tabs`]）并留出余量，同时不低于 [`MIN_PANEL_WIDTH`]。
 pub fn min_panel_width(left_end: f32, _views: usize) -> f32 {
     let toggle = first_button_x(SIDEBAR_WIDTH, left_end) + BUTTON + 8.0;
     toggle.max(MIN_PANEL_WIDTH).ceil()
 }
 
-/// 返回活动栏 `bar` 里各视图按钮的位置，顺序同 `views`：按钮从 `top` 开始纵向排列，每个按钮
-/// 占满栏宽、高 [`ACTIVITY_ITEM_H`]。
+/// 返回顶栏里视图切换（「文件」「搜索」以及模块提供的视图）每一段的位置，顺序同 `views`：
+/// 分段控件靠侧栏 `sidebar` 的右端（离右边 8 像素，与第二行右端的按钮对齐），侧栏窄到挨着
+/// 侧栏开关 `toggle` 时停在开关右边 [`SEGMENT_GAP`] 处，与开关垂直居中对齐。
 ///
-/// 每项带一个显示比例（0–1），平时是 1：模块的视图出现、消失途中，对应的按钮按比例变矮，
-/// 下面的按钮跟着上移。
+/// 每一段带一个显示比例（0–1），平时是 1：模块的视图出现、消失途中，对应的一段和前面的缝
+/// 按比例变窄，底槽跟着伸缩，整个控件仍靠右；超出侧栏的部分由调用方裁掉。
 pub fn activity_items(
     bar: Rect,
     top: f32,

@@ -54,6 +54,7 @@ foreach ($kind in @('nsis', 'msi')) {
             if (-not (Test-Path "$directory/$file")) { throw "${kind}: missing $file" }
         }
         if (Test-Path "$directory/winc-watch") { throw "${kind}: legacy winc-watch is installed" }
+        # Only the matching-architecture Linux server is bundled for offline WSL support.
         $servers = @(Get-ChildItem -LiteralPath $directory -Filter 'winc-server-*' -File | Select-Object -ExpandProperty Name)
         if ($servers.Count -ne 0) { throw "${kind}: unexpected servers: $($servers -join ', ')" }
         if ((Get-Content "$directory/bin/winc" -Raw) -match "`r") { throw "${kind}: bin/winc has CRLF line endings" }

@@ -1,4 +1,4 @@
-//! 左侧活动栏的视图切换按钮，以及全局搜索面板的绘制。
+//! 侧栏顶部的「文件」「搜索」视图切换按钮，以及全局搜索面板的绘制。
 
 use std::f32::consts::FRAC_PI_2;
 
@@ -21,9 +21,8 @@ pub(in crate::view) use overflow::{
     draw_result_overflow, draw_result_overflow_closing, result_overflow,
 };
 
-/// 活动栏里的图标相对图标原大小的缩放倍数（紧凑栏里图标占宽一些）。
+/// 视图切换里的图标比原大小略小（约占 13 逻辑像素，放在 22 逻辑像素的一段里四周留出 4.5）。
 const ACTIVITY_ICON: f32 = 1.25;
-/// 活动栏里按钮悬停底色的左右、上下内缩（逻辑像素）。
 const ACTIVITY_HOVER_INSET: (f32, f32) = (3.0, 2.0);
 
 /// 结果行上悬停按钮左侧渐隐区域的宽度（逻辑像素，取自调参）。
@@ -31,13 +30,12 @@ const ACTIVITY_HOVER_INSET: (f32, f32) = (3.0, 2.0);
 /// 其下的文本在该区域内逐渐淡出，而不是被直接截断。
 const COVER_FADE: f32 = 20.0;
 
-/// 绘制左侧活动栏（文件、搜索、提交及插件提供的视图）。
+/// 绘制顶栏里侧栏开关右边的视图切换（文件、搜索、提交）。
 ///
-/// 图标纵向排列在栏内，侧栏收起时也保持可见；当前视图图标用正文色，并在栏左侧显示一道强调色
-/// 的竖条，切换视图时竖条滑到新的位置。悬停的按钮铺一块圆角浅色底，提示写名字和快捷键。有未
-/// 提交的改动时「提交」图标右上角是一个强调色的小圆点。设置按钮固定在栏底。
-///
-/// 侧栏展开、收起的动画途中侧栏内容会滑到活动栏下面，这里先铺不透明的栏底色把它盖住。
+/// 各段放在一条浅灰的底槽里，当前视图那一段凸起来：浅色配色里是白底、一圈细边，深色配色里比
+/// 底槽亮一档；图标都是线条风格、同一个颜色，选中靠凸起的底分辨。悬停的那一段铺浅色，提示写
+/// 名字和快捷键。有未提交的改动时「提交」那一段右上角是一个强调色的小圆点。
+/// 侧栏收起、动画途中超出侧栏的部分不绘制。
 pub(in crate::view) fn draw_activity_bar(app: &App, frame: &mut Frame<'_>) {
     let p = &*app.palette;
     let bar = app.layout.activity_bar;
@@ -45,10 +43,8 @@ pub(in crate::view) fn draw_activity_bar(app: &App, frame: &mut Frame<'_>) {
         return;
     }
     let clip = bar;
-    // 在侧栏卡片底色上叠两层悬停色，让活动栏与侧栏区分开。
     let bg = over(over(p.sidebar_bg, p.hover), p.hover);
     frame.rect_clipped(bar, 0.0, bg, clip);
-    // 与侧栏内容之间的细分隔线：从顶栏下沿开始，底部留出卡片的圆角。
     let divider = Rect::new(bar.right() - 1.0, bar.y, 1.0, (bar.h - 8.0).max(0.0));
     frame.rect_clipped(divider, 0.0, p.border, clip);
 
@@ -56,7 +52,9 @@ pub(in crate::view) fn draw_activity_bar(app: &App, frame: &mut Frame<'_>) {
     let open = app.sidebar_open();
     let at = |view: SidebarView| tabs.clone().find(|t| t.1 == view).map(|t| t.0);
 
-    // 当前视图左侧的强调色竖条：切换视图时从上一个视图的位置滑过来（`Sidebar::view_slide`）。
+    // 凸起的那一段：切换视图时从上一个视图的位置滑过来（`Sidebar::view_slide`），先绘制，
+    // 图标压在上面。
+    let (raised, edge) = segment_colors(p, bg);
     if open && let Some(to) = at(app.panels.sidebar.view) {
         let slot = match app
             .panels
@@ -67,22 +65,26 @@ pub(in crate::view) fn draw_activity_bar(app: &App, frame: &mut Frame<'_>) {
             Some((from, clock)) => Rect::new(to.x, clock.between(from.y, to.y), to.w, to.h),
             None => to,
         };
-        let inset = 8.0_f32.min(slot.h / 2.0);
-        let indicator = Rect::new(
-            slot.x + 1.0,
-            slot.y + inset,
-            2.0,
-            (slot.h - 2.0 * inset).max(0.0),
+        let (ix, iy) = ACTIVITY_HOVER_INSET;
+        let tile = Rect::new(
+            slot.x + ix,
+            slot.y + iy,
+            (slot.w - 2.0 * ix).max(0.0),
+            (slot.h - 2.0 * iy).max(0.0),
         );
-        if indicator.h > 0.0 {
-            frame.rect_clipped(indicator, 1.0, p.accent, clip);
+        if tile.w > 0.0 && tile.h > 0.0 {
+            frame.rect_clipped(tile, RADIUS_ROW, edge, clip);
+            frame.rect_clipped(tile.inset(0.5, 0.5), RADIUS_ROW - 0.5, raised, clip);
         }
     }
 
     for (rect, view) in tabs {
         let active = open && app.panels.sidebar.view == view;
         let hovered = app.pointer.hover == Hover::ViewTab(view);
-        let base = if hovered {
+        // 图标外圈（改动小圆点的隔圈）用这一段的底色。
+        let base = if active {
+            raised
+        } else if hovered {
             let (ix, iy) = ACTIVITY_HOVER_INSET;
             let button = Rect::new(
                 rect.x + ix,
@@ -97,13 +99,15 @@ pub(in crate::view) fn draw_activity_bar(app: &App, frame: &mut Frame<'_>) {
         } else {
             bg
         };
+        // 选中的一段靠凸起的底分辨，图标与其他段一样用淡一档的字色；悬停时才加深。若选中段
+        // 用正文色，选中的图标会明显重于相邻的几段。
         let color = if active || hovered {
             p.text
         } else {
             p.text_muted
         };
-        // 模块的视图出现、消失途中（`App::view_tab_share`）这一项按比例变矮，图标跟着淡入淡出、
-        // 从小到大，只绘制在这一项里，不压到相邻项。
+        // 模块的视图出现、消失途中（`App::view_tab_share`）这一段按比例变窄，图标跟着淡入淡出、
+        // 从小到大，只绘制在这一段里，不压到旁边。
         let share = app.view_tab_share(view);
         let (color, scale, clip) = if share < 1.0 {
             let opacity = app.view_tab_opacity(view);

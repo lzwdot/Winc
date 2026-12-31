@@ -10,7 +10,6 @@ impl App {
     /// 悬停目标。不在这些位置时返回 `None`。
     pub(super) fn panel_hover_at(&self, x: f32, y: f32) -> Option<Hover> {
         let sidebar = self.layout.sidebar;
-        // 左侧活动栏在侧栏收起时仍然显示，先于侧栏可见性判断。
         if let Some(view) = self.sidebar_tab_at(x, y) {
             return Some(Hover::ViewTab(view));
         }
@@ -513,7 +512,7 @@ impl App {
     /// 面板的点击。
     pub(super) fn click_panel(&mut self, x: f32, y: f32) -> bool {
         let sidebar = self.layout.sidebar;
-        // 左侧活动栏固定在窗口左侧，侧栏收起时也响应点击。
+        // 点击切换按钮：已在该页时也把焦点交给它（文件树或搜索输入框）。
         if let Some(view) = self.sidebar_tab_at(x, y) {
             match view {
                 SidebarView::Files => self.show_files(),
