@@ -72,6 +72,30 @@ fn shortening_a_line_restores_lookback_for_cached_tokens() {
 }
 
 #[test]
+fn heredoc_colors_belong_to_sql_but_code_and_brackets_belong_to_shell() {
+    let text = Rope::from_str("cat <<'SQL'\nSELECT (\nFROM users\nSQL\nusers\n");
+    let mut highlighter = Highlighter::new(detect("example.sh"));
+    let mut tokens = Vec::new();
+    highlighter.tokens(&text, 1, &mut tokens);
+    assert!(
+        tokens
+            .iter()
+            .any(|t| t.start == 0 && t.kind == TokenKind::Keyword)
+    );
+
+    // 同名的表不应出现在 Shell 命令的用法中，正文里的左括号也不参与宿主配对。
+    highlighter.code_tokens(&text, 2, &mut tokens);
+    assert!(
+        tokens
+            .iter()
+            .any(|t| (t.start..t.end).contains(&5) && t.kind == TokenKind::String)
+    );
+    highlighter.code_tokens(&text, 4, &mut tokens);
+    assert!(!tokens.iter().any(|t| t.kind == TokenKind::String));
+    assert!(highlighter.quoted_brackets(&text)(1, 7));
+}
+
+#[test]
 fn limn_cache_matches_fresh_scan_after_edits() {
     let language = detect("a.rs");
     let mut source = Rope::from_str("fn main() {\r\n\tlet 名字 = 1;\r\n\tlet y = 2;\r\n}\r\n");
@@ -102,6 +126,7 @@ fn limn_cache_matches_fresh_scan_after_edits() {
             start: 4,
             end: 7,
             kind: TokenKind::Keyword,
+            scope: TokenScope::PLAIN.in_language(LanguageKey::of(language.id)),
         })
     );
 

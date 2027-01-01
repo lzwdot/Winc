@@ -5,7 +5,8 @@ use std::ops::{ControlFlow, Range};
 
 use winc_core::text::{Lines, MAX_LINE_BYTES, MAX_LINE_CHARS};
 
-use crate::{Language, Token, TokenKind, limn_tokens};
+use crate::scope::from_flags;
+use crate::{Language, LanguageKey, Token, TokenKind, limn_tokens};
 
 /// 单次读取的字节上限，用于限制跳转时的工作量。
 pub(crate) const EXACT_LIMIT: usize = 512 * 1024;
@@ -30,7 +31,7 @@ struct Compact {
     start: u16,
     end: u16,
     kind: TokenKind,
-    /// 保存正则范围及其括号是否参与配对。
+    /// 保存代码分析中的字符串范围、括号是否参与配对和细分类别。
     flags: u8,
 }
 
@@ -461,11 +462,16 @@ impl Rows {
         let mut block = matches!(language.id, "ruby" | "yaml").then(BlockLiteral::default);
         let first_byte = cursor - base;
         let emit = |span: Range<usize>, kind, flags| {
-            last_literal.set(is_literal(kind));
+            let host_kind = if flags & limn_tokens::AS_STRING != 0 {
+                Some(TokenKind::String)
+            } else {
+                kind
+            };
+            last_literal.set(is_literal(host_kind));
 
             let block_start = block
                 .as_mut()
-                .and_then(|block| block.first_payload(language.id, source, &span, kind))
+                .and_then(|block| block.first_payload(language.id, source, &span, host_kind))
                 .map(|start| start + base);
             pending_payload.set(block.as_ref().is_some_and(|block| block.body.is_some()));
             if span.end <= first_byte {
@@ -476,7 +482,7 @@ impl Rows {
                 if block_start == Some(line.bytes.start)
                     || (span.start < line.bytes.start
                         && span.end > line.bytes.start
-                        && (is_literal(kind) || flags & limn_tokens::REGEX != 0))
+                        && is_literal(host_kind))
                 {
                     self.starts[row - first + offset] |= QUOTED;
                 }
@@ -1082,15 +1088,27 @@ impl Cache {
             .or_else(|| self.windows.iter().find_map(|window| window.cached(line)))
     }
 
-    pub(crate) fn read(&self, line: usize, out: &mut Vec<Token>, read: Read) -> Option<bool> {
+    /// 将一行的着色范围写入 `out`，各范围记为属于语言 `key`。返回该行是否从字面量内部开始。
+    pub(crate) fn read(
+        &self,
+        line: usize,
+        out: &mut Vec<Token>,
+        read: Read,
+        key: LanguageKey,
+    ) -> Option<bool> {
         let (quoted, row) = self.rows(line)?.row(line)?;
         if read != Read::Brackets {
             out.reserve(row.len());
         }
         out.extend(row.iter().filter_map(|span| {
+            let scope = from_flags(span.flags);
             let kind = match read {
-                Read::Code if span.flags & limn_tokens::REGEX != 0 => TokenKind::String,
-                Read::Color | Read::Code if span.kind != TokenKind::Text => span.kind,
+                Read::Code if span.flags & limn_tokens::AS_STRING != 0 => TokenKind::String,
+                Read::Color | Read::Code
+                    if span.kind != TokenKind::Text || scope.is_punctuation() =>
+                {
+                    span.kind
+                }
                 Read::Brackets if span.flags & limn_tokens::NO_BRACKETS != 0 => TokenKind::String,
                 _ => return None,
             };
@@ -1098,6 +1116,7 @@ impl Cache {
                 start: span.start.into(),
                 end: span.end.into(),
                 kind,
+                scope: scope.in_language(key),
             })
         }));
         Some(quoted)
@@ -1221,6 +1240,7 @@ pub(crate) fn clip_to_chars(
 
 /// 分析代码块，结果按行排列。
 pub fn highlight_block(language: &'static Language, source: &str) -> Vec<Vec<Token>> {
+    let key = LanguageKey::of(language.id);
     let language = language.rules();
     let text = ropey::Rope::from_str(source);
     let count = text.len_lines();
@@ -1249,7 +1269,7 @@ pub fn highlight_block(language: &'static Language, source: &str) -> Vec<Vec<Tok
             let result = (0..count)
                 .map(|line| {
                     let mut out = Vec::new();
-                    cache.read(line, &mut out, Read::Color);
+                    cache.read(line, &mut out, Read::Color, key);
                     out
                 })
                 .collect();

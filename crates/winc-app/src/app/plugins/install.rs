@@ -486,10 +486,7 @@ fn prepare_source(source: PathBuf, root: PathBuf, archive: bool) -> Result<Plugi
     let source = canonicalize(&source).map_err(path_problem(&source))?;
     let items = if archive {
         let bytes = read_bounded_zip(&source)?;
-        let zip_sha256 = {
-            use sha2::{Digest, Sha256};
-            format!("{:x}", Sha256::digest(&bytes))
-        };
+        let zip_sha256 = crate::digest::sha256(&bytes);
         let zip = Archive::open(&bytes).map_err(|_| invalid())?;
         sources::zip_plugins(&zip)?
             .into_iter()

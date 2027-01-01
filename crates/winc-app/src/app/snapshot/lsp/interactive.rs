@@ -65,6 +65,7 @@ fn diff_semantic_highlighting_applies_only_to_synced_editable_side() {
             start: 3,
             end: 7,
             kind: winc_syntax::TokenKind::Function,
+            scope: winc_syntax::TokenScope::PLAIN,
         }];
         let mut merged = Vec::new();
         app.lsp_highlight_line(doc, 0, 0, 7, &mut tokens, &mut merged);
@@ -203,13 +204,14 @@ fn diff_navigation_uses_the_selected_file_without_a_tab() {
 #[test]
 fn workspace_symbols_follow_a_restarted_server() {
     let (app, dir, key, trace) = server_app("lsp-symbols-restart", false);
-    let mut app = attach(app, key.clone());
+    let mut app = attach(app, key);
     app.open_picker();
     app.overlays.picker.input.set_text("#main");
     app.picker_refresh();
     app.lsp_feature_tick(Instant::now());
     wait_for(&mut app, |app| app.workspace_symbol_row(0).is_some());
-    app.stop_lsp(&key, true);
+    let id = app.editor.active().unwrap().id;
+    assert!(app.restart_attached_lsp(id));
     assert!(app.overlays.picker.hits.is_empty());
     wait_for(&mut app, |app| {
         starts(&trace) == 2 && app.editor.active().unwrap().lsp_attached()

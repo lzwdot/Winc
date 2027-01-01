@@ -16,6 +16,7 @@ mod cli;
 mod color_scheme;
 mod crash;
 mod credentials;
+mod digest;
 mod elevated;
 mod field;
 mod frame_log;

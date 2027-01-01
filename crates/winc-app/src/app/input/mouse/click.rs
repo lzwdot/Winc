@@ -32,7 +32,7 @@ impl App {
             self.pointer.deferred_press = Some(press);
             return;
         }
-        self.mouse_pressed(button);
+        self.mouse_pressed(button, self.pointer.modifiers);
         self.settle_tree();
     }
 
@@ -58,8 +58,9 @@ impl App {
             if self.page_press_immediate(index) {
                 return None;
             }
-            row = self.page_tree_row(index, at);
-            Some(self.page_hit_at(index, at)?.1)
+            let (_, hit) = self.page_hit_at(index, at)?;
+            row = self.page_tree_row(&hit);
+            Some(hit)
         } else if let Target::BarButton(id) = target {
             if !Self::bar_button_waits(id) {
                 return None;
@@ -85,6 +86,7 @@ impl App {
             return None;
         };
         Some(DeferredPress {
+            modifiers: self.pointer.modifiers,
             at,
             target,
             page,
@@ -113,7 +115,7 @@ impl App {
         // 按住期间页面更新可能移动控件，只核对松开处是否仍为按下的控件。
         let moved = press.page.is_some() && press.row.is_none();
         if (moved || same(press.at)) && same(self.pointer.mouse) {
-            self.mouse_pressed(MouseButton::Left);
+            self.mouse_pressed(MouseButton::Left, press.modifiers);
             self.settle_tree();
         }
     }
@@ -170,6 +172,7 @@ impl App {
         let overlay = matches!(
             target,
             Target::Blocked
+                | Target::PagePopover
                 | Target::Notice(_)
                 | Target::NoticeButton(..)
                 | Target::NoticeClose(_)
@@ -246,7 +249,7 @@ impl App {
     }
 
     /// [`Self::on_mouse_down`] 中按下本身的处理。
-    fn mouse_pressed(&mut self, button: MouseButton) {
+    fn mouse_pressed(&mut self, button: MouseButton, modifiers: ModifiersState) {
         // 同一个键上一次按下没有收到松开：它保持的布局和待切换的展开在命中测试之前结束。
         if button == MouseButton::Left {
             self.pointer.expand_tab = None;
@@ -268,9 +271,8 @@ impl App {
                 return;
             }
         }
-        let control_click = cfg!(target_os = "macos")
-            && button == MouseButton::Left
-            && self.pointer.modifiers.control_key();
+        let control_click =
+            cfg!(target_os = "macos") && button == MouseButton::Left && modifiers.control_key();
         let right_click = button == MouseButton::Right || control_click;
         let left_click = button == MouseButton::Left && !control_click;
         // 语言提示卡片上的按下先于收起卡片处理：点「快速修复」打开代码操作菜单，在卡片其余部分
@@ -714,6 +716,7 @@ impl App {
         // 分支。
         match target {
             Target::Blocked
+            | Target::PagePopover
             | Target::Notice(_)
             | Target::LspFix
             | Target::LspCopy
@@ -896,7 +899,7 @@ impl App {
             Target::Tree(_) => self.click_tree(x, y),
             Target::Placeholder(action) => self.run_placeholder_action(action),
             Target::PluginPage(index) => {
-                self.click_page_button(index);
+                self.click_page_button(index, modifiers);
                 self.report_page_focus();
             }
             Target::Suggest(row) => self.accept_suggest(row),

@@ -1324,10 +1324,15 @@ impl App {
 
     /// 是否按下主修饰键：macOS 上为 ⌘，其他系统上为 Ctrl（用于单击多选、比较、打开链接）。
     pub(crate) fn command_held(&self) -> bool {
+        Self::command_modifier(self.pointer.modifiers)
+    }
+
+    /// 按事件发生时的修饰键判断主修饰键。
+    fn command_modifier(modifiers: ModifiersState) -> bool {
         if cfg!(target_os = "macos") {
-            self.pointer.modifiers.super_key()
+            modifiers.super_key()
         } else {
-            self.pointer.modifiers.control_key()
+            modifiers.control_key()
         }
     }
 
